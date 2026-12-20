@@ -180,26 +180,20 @@ export function ConceptAnimation({ topic }: { topic: LearningTopic }) {
 function GenericConceptAnimation({ topic }: { topic: LearningTopic }) {
   const [activeStep, setActiveStep] = useState(0)
   const [playing, setPlaying] = useState(true)
+  const stages = topic.steps.slice(0, 3)
 
   useEffect(() => {
     if (!playing) return
     const timer = window.setInterval(() => {
-      setActiveStep((current) => (current + 1) % topic.steps.length)
+      setActiveStep((current) => (current + 1) % stages.length)
     }, 2600)
     return () => window.clearInterval(timer)
-  }, [playing, topic.steps.length])
+  }, [playing, stages.length])
 
-  const nodeLabels = topic.visualization === 'http'
-    ? ['You', 'Network', 'Server']
-    : topic.visualization === 'neural'
-      ? ['Examples', 'Model', 'Prediction']
-      : topic.visualization === 'binary'
-        ? ['Sorted list', 'Middle', 'Answer']
-        : topic.visualization === 'solar'
-          ? ['Motion', 'Gravity', 'Orbit']
-        : topic.visualization === 'tokenization'
-          ? ['Sentence', 'Pieces', 'Model']
-          : ['Idea', 'Connect', 'Understand']
+  const nodeLabels = stages.map((step) => {
+    const words = step.replace(/[.!?]$/, '').split(' ')
+    return words.slice(0, 3).join(' ')
+  })
 
   return (
     <div className="mt-5 overflow-hidden rounded-2xl border border-line bg-[#f7f9f5] dark:bg-[#18221b]">
@@ -223,12 +217,12 @@ function GenericConceptAnimation({ topic }: { topic: LearningTopic }) {
           <div key={label} className="z-10 flex flex-col items-center gap-2">
             <motion.div
               animate={{
-                scale: activeStep % 3 === index ? [1, 1.12, 1] : 1,
-                y: activeStep % 3 === index ? [0, -4, 0] : 0,
+                scale: activeStep % nodeLabels.length === index ? [1, 1.12, 1] : 1,
+                y: activeStep % nodeLabels.length === index ? [0, -4, 0] : 0,
               }}
-              transition={{ duration: 1.1, repeat: playing && activeStep % 3 === index ? Infinity : 0 }}
+              transition={{ duration: 1.1, repeat: playing && activeStep % nodeLabels.length === index ? Infinity : 0 }}
               className={`flex h-12 w-12 items-center justify-center rounded-2xl border text-[11px] font-extrabold shadow-sm ${
-                activeStep % 3 === index
+                activeStep % nodeLabels.length === index
                   ? 'border-[#8bb895] bg-[#e3f0e5] text-[#397150]'
                   : 'border-line bg-surface text-muted'
               }`}
@@ -236,7 +230,7 @@ function GenericConceptAnimation({ topic }: { topic: LearningTopic }) {
               {index + 1}
             </motion.div>
             <motion.span
-              animate={{ opacity: activeStep % 3 === index ? 1 : 0.58 }}
+              animate={{ opacity: activeStep % nodeLabels.length === index ? 1 : 0.58 }}
               className="text-[9px] font-bold"
             >
               {label}
@@ -253,7 +247,7 @@ function GenericConceptAnimation({ topic }: { topic: LearningTopic }) {
             fill={topic.visualization === 'solar' ? '#e7b84d' : '#5c9a6b'}
             initial={{ cx: 88, opacity: 0 }}
             animate={{
-              cx: activeStep % 3 === 0 ? [88, 300] : activeStep % 3 === 1 ? [300, 512] : [512, 88],
+              cx: activeStep % nodeLabels.length === 0 ? [88, 300] : activeStep % nodeLabels.length === 1 ? [300, 512] : [512, 88],
               opacity: [0, 1, 1, 0],
             }}
             transition={{ duration: 2.1, repeat: playing ? Infinity : 0, ease: 'easeInOut' }}
@@ -269,7 +263,7 @@ function GenericConceptAnimation({ topic }: { topic: LearningTopic }) {
           exit={{ opacity: 0, y: -5 }}
           className="min-h-[62px] border-t border-line px-4 py-3 text-[11px] leading-[1.65] text-muted"
         >
-          {topic.steps[activeStep]}
+          {stages[activeStep]}
         </motion.p>
       </AnimatePresence>
     </div>
@@ -514,8 +508,99 @@ function PcfVisualization() {
   )
 }
 
-function GenericVisualization({ title }: { title: string }) {
-  return <div className="p-5 md:p-7"><div className="mb-4"><p className="text-[11px] font-bold">Build a mental model</p><p className="mt-1 text-[10px] text-muted">Follow how the pieces connect</p></div><div className="visual-stage flex min-h-[206px] flex-col items-center justify-center gap-5 p-6"><div className="rounded-2xl bg-surface px-5 py-3 text-xs font-bold shadow-sm">{title}</div><div className="flex items-center gap-3 text-forest"><span className="h-px w-8 bg-[#bfd3c0]" /><ArrowDown size={15} /><span className="h-px w-8 bg-[#bfd3c0]" /></div><div className="flex flex-wrap justify-center gap-2">{['Main idea', 'How it works', 'Why it matters'].map((item) => <span key={item} className="rounded-xl border border-line bg-surface px-3 py-2 text-[10px] font-semibold">{item}</span>)}</div></div><p className="mt-3 text-[10px] leading-relaxed text-muted">A useful way to understand a new topic is to connect its central idea to the steps around it.</p></div>
+function GenericVisualization({ topic }: { topic: LearningTopic }) {
+  const [activeStep, setActiveStep] = useState(0)
+  const [playing, setPlaying] = useState(false)
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => {
+      setActiveStep((current) => (current + 1) % topic.steps.length)
+    }, 2200)
+    return () => window.clearInterval(timer)
+  }, [playing, topic.steps.length])
+
+  const nextStep = () => setActiveStep((current) => (current + 1) % topic.steps.length)
+
+  return (
+    <div className="p-5 md:p-7">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold">{topic.title}: follow the process</p>
+          <p className="mt-1 text-[10px] text-muted">Select a stage or let the explanation run</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="icon-button !h-8 !w-8"
+            onClick={() => { setActiveStep(0); setPlaying(false) }}
+            aria-label={`Reset ${topic.title} simulation`}
+          >
+            <RotateCcw size={14} />
+          </button>
+          <button
+            type="button"
+            className="flex h-8 items-center gap-1.5 rounded-lg bg-forest px-3 text-[10px] font-bold text-white"
+            onClick={() => setPlaying((current) => !current)}
+          >
+            {playing ? <Pause size={13} /> : <Play size={13} />}
+            {playing ? 'Pause' : 'Play'}
+          </button>
+        </div>
+      </div>
+
+      <div className="visual-stage relative min-h-[230px] overflow-hidden p-4 sm:p-5">
+        <motion.div
+          key={topic.slug}
+          initial={{ scale: 0.96, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="mx-auto w-fit max-w-full rounded-2xl border border-[#cfe0d1] bg-surface px-4 py-3 text-center shadow-sm"
+        >
+          <p className="text-[8px] font-bold uppercase tracking-[.14em] text-muted">Topic</p>
+          <p className="mt-1 text-[12px] font-bold text-forest">{topic.title}</p>
+        </motion.div>
+
+        <div className="mt-5 grid gap-2 sm:grid-cols-2">
+          {topic.steps.map((step, index) => (
+            <button
+              type="button"
+              key={step}
+              onClick={() => { setActiveStep(index); setPlaying(false) }}
+              className={`relative min-h-[74px] rounded-xl border p-3 text-left transition ${
+                activeStep === index
+                  ? 'border-[#91b89a] bg-[#edf5ee] shadow-sm dark:bg-[#213126]'
+                  : 'border-line bg-surface text-muted'
+              }`}
+            >
+              <span className={`mb-2 flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold ${
+                activeStep === index ? 'bg-forest text-white' : 'bg-[#eef1ec] text-muted'
+              }`}>
+                {index + 1}
+              </span>
+              <span className="block text-[9px] font-semibold leading-relaxed">{step}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-surface px-3.5 py-3">
+        <div>
+          <p className="text-[9px] font-bold uppercase tracking-[.12em] text-muted">Current stage</p>
+          <p className="mt-1 text-[10px] font-semibold leading-relaxed">{topic.steps[activeStep]}</p>
+          {topic.examples.length > 0 && (
+            <p className="mt-2 text-[9px] leading-relaxed text-muted">{topic.examples[activeStep % topic.examples.length]}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={nextStep}
+          className="mt-1 flex shrink-0 items-center gap-1 text-[10px] font-bold text-forest"
+        >
+          Next <ArrowRight size={12} />
+        </button>
+      </div>
+    </div>
+  )
 }
 
 export function Visualization({ topic }: { topic: LearningTopic }) {
@@ -526,6 +611,6 @@ export function Visualization({ topic }: { topic: LearningTopic }) {
     case 'solar': return <SolarVisualization />
     case 'tokenization': return <TokenizationVisualization />
     case 'pcf': return <PcfVisualization />
-    default: return <GenericVisualization title={topic.title} />
+    default: return <GenericVisualization topic={topic} />
   }
 }
