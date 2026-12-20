@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowDown, ArrowRight, Pause, Play, RotateCcw, Server, Smartphone } from 'lucide-react'
 import type { LearningTopic } from '../types/learning'
@@ -95,6 +95,256 @@ function TokenizationConceptAnimation() {
   )
 }
 
+function HttpConceptAnimation() {
+  const [activeStep, setActiveStep] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const steps = [
+    'Your browser asks for the exact website page.',
+    'The request crosses networks and finds the right server.',
+    'The server returns the page pieces for your browser to assemble.',
+  ]
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => setActiveStep((current) => (current + 1) % steps.length), 2200)
+    return () => window.clearInterval(timer)
+  }, [playing, steps.length])
+
+  return (
+    <ConceptAnimationFrame
+      title="Follow a message across the internet"
+      step={activeStep}
+      stepCount={steps.length}
+      playing={playing}
+      onToggle={() => setPlaying((current) => !current)}
+      description={steps[activeStep]}
+    >
+      <div className="grid grid-cols-[1fr_1.15fr_1fr] items-center gap-2 px-2 py-5">
+        {['Browser', 'Network', 'Server'].map((label, index) => (
+          <motion.div
+            key={label}
+            animate={{ y: activeStep === index ? [0, -5, 0] : 0, scale: activeStep === index ? [1, 1.06, 1] : 1 }}
+            transition={{ duration: 1, repeat: playing && activeStep === index ? Infinity : 0 }}
+            className="z-10 flex flex-col items-center gap-2"
+          >
+            <div className={`flex h-12 w-12 items-center justify-center rounded-2xl border text-[9px] font-bold ${
+              activeStep === index ? 'border-[#83ad90] bg-[#e3f0e5] text-[#397150]' : 'border-line bg-surface text-muted'
+            }`}>
+              {index === 0 ? <Smartphone size={21} /> : index === 1 ? 'DNS' : <Server size={21} />}
+            </div>
+            <span className="text-[9px] font-bold text-muted">{label}</span>
+          </motion.div>
+        ))}
+        <motion.div
+          className="absolute left-[16%] right-[16%] top-[68px] h-0.5 border-t-2 border-dashed border-[#bfcdbf]"
+          animate={{ opacity: [0.35, 1, 0.35] }}
+          transition={{ duration: 1.8, repeat: playing ? Infinity : 0 }}
+        />
+        <motion.div
+          className="absolute top-[59px] h-3 w-3 rounded-full bg-[#4f8f62]"
+          animate={{ left: activeStep === 0 ? ['16%', '50%'] : activeStep === 1 ? ['50%', '84%'] : ['84%', '16%'] }}
+          transition={{ duration: 1.8, repeat: playing ? Infinity : 0 }}
+        />
+      </div>
+    </ConceptAnimationFrame>
+  )
+}
+
+function NeuralConceptAnimation() {
+  const [activeStep, setActiveStep] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const steps = [
+    'The model studies many labeled examples.',
+    'It compares a guess with the correct answer.',
+    'Training adjusts it until future guesses improve.',
+  ]
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => setActiveStep((current) => (current + 1) % steps.length), 2200)
+    return () => window.clearInterval(timer)
+  }, [playing, steps.length])
+
+  return (
+    <ConceptAnimationFrame
+      title="Watch a model learn from examples"
+      step={activeStep}
+      stepCount={steps.length}
+      playing={playing}
+      onToggle={() => setPlaying((current) => !current)}
+      description={steps[activeStep]}
+    >
+      <div className="grid grid-cols-3 items-center gap-3 px-3 py-5">
+        {[
+          { label: 'Examples', content: '● ● ●' },
+          { label: 'Model', content: '∑' },
+          { label: 'Better guess', content: '✓' },
+        ].map((item, index) => (
+          <motion.div
+            key={item.label}
+            animate={{ y: activeStep === index ? [0, -5, 0] : 0, scale: activeStep === index ? [1, 1.08, 1] : 1 }}
+            transition={{ duration: 1, repeat: playing && activeStep === index ? Infinity : 0 }}
+            className="z-10 flex flex-col items-center gap-2"
+          >
+            <div className={`flex h-12 w-12 items-center justify-center rounded-2xl border text-[10px] font-extrabold ${
+              activeStep === index ? 'border-[#9d94c5] bg-[#eeebf8] text-[#675c9e]' : 'border-line bg-surface text-muted'
+            }`}>
+              {item.content}
+            </div>
+            <span className="text-[9px] font-bold text-muted">{item.label}</span>
+          </motion.div>
+        ))}
+        <motion.div
+          className="absolute left-[16%] right-[16%] top-[68px] h-0.5 border-t-2 border-dashed border-[#c9c3dc]"
+          animate={{ opacity: [0.35, 1, 0.35] }}
+          transition={{ duration: 1.8, repeat: playing ? Infinity : 0 }}
+        />
+        <motion.div
+          className="absolute top-[59px] h-3 w-3 rounded-full bg-[#7669a8]"
+          animate={{ left: activeStep === 0 ? ['16%', '50%'] : activeStep === 1 ? ['50%', '84%'] : ['84%', '16%'] }}
+          transition={{ duration: 1.8, repeat: playing ? Infinity : 0 }}
+        />
+      </div>
+    </ConceptAnimationFrame>
+  )
+}
+
+function BinaryConceptAnimation() {
+  const [activeStep, setActiveStep] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const steps = [
+    'Start with the full sorted list.',
+    'Check the middle item and compare it with the target.',
+    'Discard the half that cannot contain the target.',
+  ]
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => setActiveStep((current) => (current + 1) % steps.length), 2200)
+    return () => window.clearInterval(timer)
+  }, [playing, steps.length])
+
+  const values = [4, 9, 13, 18, 24, 31, 37, 42]
+  return (
+    <ConceptAnimationFrame
+      title="Find the target by cutting the list"
+      step={activeStep}
+      stepCount={steps.length}
+      playing={playing}
+      onToggle={() => setPlaying((current) => !current)}
+      description={steps[activeStep]}
+    >
+      <div className="flex min-h-[126px] items-center justify-center gap-1.5 px-2 py-5 sm:gap-2">
+        {values.map((value, index) => (
+          <motion.div
+            key={value}
+            animate={{
+              opacity: activeStep >= 2 && index < 3 ? 0.25 : 1,
+              scale: activeStep >= 1 && index === 4 ? [1, 1.1, 1] : 1,
+            }}
+            transition={{ duration: 0.8, repeat: playing && activeStep >= 1 && index === 4 ? Infinity : 0 }}
+            className={`flex h-10 w-8 items-center justify-center rounded-lg border text-[9px] font-bold sm:w-10 ${
+              activeStep >= 1 && index === 4 ? 'border-[#91b89a] bg-[#e3f0e5] text-[#397150]' : 'border-line bg-surface text-muted'
+            }`}
+          >
+            {value}
+          </motion.div>
+        ))}
+      </div>
+    </ConceptAnimationFrame>
+  )
+}
+
+function SolarConceptAnimation() {
+  const [activeStep, setActiveStep] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const steps = [
+    'A planet moves forward along its path.',
+    'The Sun’s gravity continuously pulls it inward.',
+    'Forward motion and gravity together create an orbit.',
+  ]
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => setActiveStep((current) => (current + 1) % steps.length), 2200)
+    return () => window.clearInterval(timer)
+  }, [playing, steps.length])
+
+  return (
+    <ConceptAnimationFrame
+      title="See how gravity creates an orbit"
+      step={activeStep}
+      stepCount={steps.length}
+      playing={playing}
+      onToggle={() => setPlaying((current) => !current)}
+      description={steps[activeStep]}
+    >
+      <div className="relative flex min-h-[126px] items-center justify-center px-4 py-5">
+        <motion.div
+          className="absolute h-20 w-20 rounded-full border border-dashed border-[#dfbd67]"
+          animate={{ rotate: playing ? 360 : 0 }}
+          transition={{ duration: 8, repeat: playing ? Infinity : 0, ease: 'linear' }}
+        >
+          <motion.div
+            className="absolute left-1/2 top-[-5px] h-3 w-3 -translate-x-1/2 rounded-full bg-[#5790be]"
+            animate={{ scale: activeStep === 0 ? [1, 1.2, 1] : 1 }}
+            transition={{ duration: 1, repeat: playing && activeStep === 0 ? Infinity : 0 }}
+          />
+        </motion.div>
+        <motion.div
+          className="z-10 h-9 w-9 rounded-full bg-[#f2c45d] shadow-[0_0_24px_5px_rgba(242,196,93,.24)]"
+          animate={{ scale: activeStep === 1 ? [1, 1.12, 1] : 1 }}
+          transition={{ duration: 1, repeat: playing && activeStep === 1 ? Infinity : 0 }}
+        />
+      </div>
+    </ConceptAnimationFrame>
+  )
+}
+
+function ConceptAnimationFrame({
+  title,
+  step,
+  stepCount,
+  playing,
+  onToggle,
+  description,
+  children,
+}: {
+  title: string
+  step: number
+  stepCount: number
+  playing: boolean
+  onToggle: () => void
+  description: string
+  children: ReactNode
+}) {
+  return (
+    <div className="mt-5 overflow-hidden rounded-2xl border border-line bg-[#f7f9f5] dark:bg-[#18221b]">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <div>
+          <p className="text-[10px] font-bold text-forest">{title}</p>
+          <p className="mt-0.5 text-[9px] text-muted">Step {step + 1} of {stepCount}</p>
+        </div>
+        <button type="button" onClick={onToggle} className="icon-button !h-8 !w-8" aria-label={playing ? 'Pause concept animation' : 'Play concept animation'}>
+          {playing ? <Pause size={13} /> : <Play size={13} />}
+        </button>
+      </div>
+      <div className="relative min-h-[126px]">{children}</div>
+      <AnimatePresence mode="wait">
+        <motion.p
+          key={step}
+          initial={{ opacity: 0, y: 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -5 }}
+          className="min-h-[62px] border-t border-line px-4 py-3 text-[11px] leading-[1.65] text-muted"
+        >
+          {description}
+        </motion.p>
+      </AnimatePresence>
+    </div>
+  )
+}
+
 function PcfConceptAnimation() {
   const [playing, setPlaying] = useState(true)
   const [phase, setPhase] = useState(0)
@@ -173,6 +423,18 @@ export function ConceptAnimation({ topic }: { topic: LearningTopic }) {
   }
   if (topic.visualization === 'pcf') {
     return <PcfConceptAnimation />
+  }
+  if (topic.visualization === 'http') {
+    return <HttpConceptAnimation />
+  }
+  if (topic.visualization === 'neural') {
+    return <NeuralConceptAnimation />
+  }
+  if (topic.visualization === 'binary') {
+    return <BinaryConceptAnimation />
+  }
+  if (topic.visualization === 'solar') {
+    return <SolarConceptAnimation />
   }
   return <GenericConceptAnimation topic={topic} />
 }
