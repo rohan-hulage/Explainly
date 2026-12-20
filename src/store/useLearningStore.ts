@@ -6,6 +6,10 @@ interface LearningState {
   bookmarks: string[]
   history: TopicHistory[]
   darkMode: boolean
+  totalPoints: number
+  correctAnswers: number
+  quizAwards: Record<string, boolean>
+  recordCorrectAnswer: (topicSlug: string, questionId: string) => void
   toggleBookmark: (slug: string) => void
   addHistory: (topic: TopicHistory) => void
   toggleTheme: () => void
@@ -17,6 +21,18 @@ export const useLearningStore = create<LearningState>()(
       bookmarks: [],
       history: [],
       darkMode: false,
+      totalPoints: 0,
+      correctAnswers: 0,
+      quizAwards: {},
+      recordCorrectAnswer: (topicSlug, questionId) => set((state) => {
+        const awardKey = `${topicSlug}:${questionId}`
+        if (state.quizAwards[awardKey]) return state
+        return {
+          quizAwards: { ...state.quizAwards, [awardKey]: true },
+          totalPoints: state.totalPoints + 10,
+          correctAnswers: state.correctAnswers + 1,
+        }
+      }),
       toggleBookmark: (slug) => set((state) => ({
         bookmarks: state.bookmarks.includes(slug)
           ? state.bookmarks.filter((item) => item !== slug)
@@ -30,7 +46,14 @@ export const useLearningStore = create<LearningState>()(
     {
       name: 'explainly-library',
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ bookmarks: state.bookmarks, history: state.history, darkMode: state.darkMode }),
+      partialize: (state) => ({
+        bookmarks: state.bookmarks,
+        history: state.history,
+        darkMode: state.darkMode,
+        totalPoints: state.totalPoints,
+        correctAnswers: state.correctAnswers,
+        quizAwards: state.quizAwards,
+      }),
     },
   ),
 )

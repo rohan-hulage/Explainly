@@ -11,6 +11,15 @@ const difficulties: Difficulty[] = ['Beginner', 'Intermediate', 'Advanced']
 
 function Quiz({ topic }: { topic: LearningTopic }) {
   const [answers, setAnswers] = useState<Record<string, number>>({})
+  const recordCorrectAnswer = useLearningStore((state) => state.recordCorrectAnswer)
+  function answerQuestion(questionId: string, optionIndex: number) {
+    const question = topic.quiz.find((item) => item.id === questionId)
+    setAnswers((current) => ({ ...current, [questionId]: optionIndex }))
+    if (question && optionIndex === question.answer) {
+      recordCorrectAnswer(topic.slug, questionId)
+    }
+  }
+
   return (
     <div className="space-y-5">
       {topic.quiz.map((question, index) => {
@@ -19,7 +28,7 @@ function Quiz({ topic }: { topic: LearningTopic }) {
           <div key={question.id} className="rounded-2xl border border-line bg-paper/50 p-4 md:p-5">
             <div className="mb-3 flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-[.12em] text-muted">Question {index + 1} · {question.kind === 'true-false' ? 'True or false' : question.kind === 'scenario' ? 'A quick scenario' : 'Choose one'}</span>{selected !== undefined && <span className={`text-[10px] font-bold ${selected === question.answer ? 'text-[#3e8b52]' : 'text-[#bd635c]'}`}>{selected === question.answer ? 'You got it' : 'Not quite'}</span>}</div>
             <h4 className="mb-4 text-[14px] font-bold leading-relaxed">{question.prompt}</h4>
-            <div className="space-y-2">{question.options.map((option, optionIndex) => <button key={option} disabled={selected !== undefined} onClick={() => setAnswers((current) => ({ ...current, [question.id]: optionIndex }))} className={`quiz-option text-[12px] ${selected !== undefined && optionIndex === question.answer ? 'correct' : selected === optionIndex ? 'incorrect' : ''}`}><span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[9px] font-bold">{String.fromCharCode(65 + optionIndex)}</span><span>{option}</span></button>)}</div>
+            <div className="space-y-2">{question.options.map((option, optionIndex) => <button key={option} disabled={selected !== undefined} onClick={() => answerQuestion(question.id, optionIndex)} className={`quiz-option text-[12px] ${selected !== undefined && optionIndex === question.answer ? 'correct' : selected === optionIndex ? 'incorrect' : ''}`}><span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[9px] font-bold">{String.fromCharCode(65 + optionIndex)}</span><span>{option}</span></button>)}</div>
             {selected !== undefined && <p className={`mt-3 rounded-lg px-3 py-2 text-[11px] leading-relaxed ${selected === question.answer ? 'bg-[#eff7ef] text-[#366643] dark:bg-[#243a2a] dark:text-[#b7e0c0]' : 'bg-[#fff2ef] text-[#8c4d45] dark:bg-[#3a2826] dark:text-[#f2b5ae]'}`}>{question.explanation}</p>}
           </div>
         )
@@ -168,7 +177,7 @@ export function LearnPage() {
             </section>
 
             <section id="quiz" className="card-surface rounded-[20px] p-5 md:p-7">
-              <div className="mb-5"><p className="eyebrow mb-1">A quick check-in</p><h2 className="text-[16px] font-bold">Test your understanding</h2><p className="mt-1 text-[11px] text-muted">No pressure. Every answer is a chance to learn.</p></div>
+              <div className="mb-5 flex items-start justify-between gap-3"><div><p className="eyebrow mb-1">A quick check-in</p><h2 className="text-[16px] font-bold">Test your understanding</h2><p className="mt-1 text-[11px] text-muted">No pressure. Every answer is a chance to learn.</p></div><span className="shrink-0 rounded-full bg-[#fff3d6] px-2.5 py-1.5 text-[10px] font-bold text-[#9a7427]">+10 points</span></div>
               <Quiz key={topic.slug} topic={topic} />
             </section>
 

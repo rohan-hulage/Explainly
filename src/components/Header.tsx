@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
-import { BookOpen, Bookmark, Menu, Moon, Sparkles, Sun, X } from 'lucide-react'
+import { BookOpen, Bookmark, Menu, Moon, Sparkles, Sun, Trophy, X } from 'lucide-react'
 import { useLearningStore } from '../store/useLearningStore'
 
 const links = [
   { to: '/explore', label: 'Explore' },
   { to: '/library', label: 'My learning' },
   { to: '/bookmarks', label: 'Bookmarks' },
+  { to: '/leaderboard', label: 'Leaderboard' },
 ]
 
 export function Header() {
@@ -43,7 +44,7 @@ export function Header() {
           <button onClick={toggleTheme} className="icon-button !h-9 !w-9" aria-label="Toggle color theme">
             {darkMode ? <Sun size={16} /> : <Moon size={16} />}
           </button>
-          <Link to="/library" className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-xs font-semibold">
+          <Link to="/profile" className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-xs font-semibold">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#e6efe6] text-forest"><Sparkles size={14} /></span>
             Your space
           </Link>
@@ -58,7 +59,7 @@ export function Header() {
       {menuOpen && (
         <div className="border-t border-line bg-surface px-6 py-3 md:hidden">
           {links.map((link, index) => {
-            const Icon = index === 2 ? Bookmark : BookOpen
+            const Icon = index === 2 ? Bookmark : index === 3 ? Trophy : BookOpen
             return <NavLink key={link.to} onClick={() => setMenuOpen(false)} to={link.to} className="flex items-center gap-3 py-3 text-sm font-semibold text-ink"><Icon size={16} className="text-muted" />{link.label}</NavLink>
           })}
         </div>

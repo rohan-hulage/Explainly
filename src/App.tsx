@@ -3,6 +3,7 @@ import { Header } from './components/Header'
 import { HomePage } from './pages/HomePage'
 import { LearnPage } from './pages/LearnPage'
 import { LibraryPage } from './pages/LibraryPage'
+import { ProfilePage } from './pages/ProfilePage'
 
 function App() {
   return (
@@ -15,6 +16,8 @@ function App() {
           <Route path="/explore" element={<HomePage />} />
           <Route path="/library" element={<LibraryPage />} />
           <Route path="/bookmarks" element={<LibraryPage bookmarksOnly />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/leaderboard" element={<ProfilePage leaderboardOnly />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
