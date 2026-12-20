@@ -1,4 +1,4 @@
-# simpliLearn
+# Explainly
 
 An interactive learning companion that turns curious questions into approachable explanations, useful analogies, interactive visualizations, and quick knowledge checks.
 

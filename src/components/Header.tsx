@@ -24,7 +24,7 @@ export function Header() {
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2f6d50] text-white">
             <BookOpen size={18} strokeWidth={2.2} />
           </span>
-          <span className="font-display text-[16px] font-extrabold tracking-[-.05em]">simpli<span className="text-forest">learn</span></span>
+          <span className="font-display text-[16px] font-extrabold tracking-[-.05em]">Explain<span className="text-forest">ly</span></span>
         </Link>
 
         <nav className="hidden items-center gap-8 md:flex">

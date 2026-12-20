@@ -28,7 +28,7 @@ export const useLearningStore = create<LearningState>()(
       toggleTheme: () => set((state) => ({ darkMode: !state.darkMode })),
     }),
     {
-      name: 'simplilearn-library',
+      name: 'explainly-library',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({ bookmarks: state.bookmarks, history: state.history, darkMode: state.darkMode }),
     },
