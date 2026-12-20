@@ -36,6 +36,7 @@ export interface LearningTopic {
   visualization: VisualizationKind
   explanation: string
   analogy: string
+  story?: string
   steps: string[]
   examples: string[]
   takeaways: string[]
@@ -43,6 +44,8 @@ export interface LearningTopic {
   related: string[]
   intermediate?: string
   advanced?: string
+  learningLevel?: Difficulty
+  learningIntent?: 'overview' | 'process' | 'reason' | 'compare' | 'example'
   animation?: AnimationPlan
 }
 

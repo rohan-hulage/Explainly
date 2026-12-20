@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronDown, Copy, Lightbulb, LoaderCircle, RefreshCw, Sparkles, WandSparkles } from 'lucide-react'
 import { getLearningTopic } from '../services/ai/mockAI'
@@ -31,11 +31,15 @@ function Quiz({ topic }: { topic: LearningTopic }) {
 
 export function LearnPage() {
   const { slug = '' } = useParams()
+  const [searchParams] = useSearchParams()
+  const requestedLevel = searchParams.get('level')
+  const searchIntent = searchParams.get('intent') ?? 'overview'
   const navigate = useNavigate()
   const [topicResult, setTopicResult] = useState<{ request: string; topic: LearningTopic } | null>(null)
   const [loadError, setLoadError] = useState<{ request: string; message: string } | null>(null)
   const [notice, setNotice] = useState('')
-  const [difficultyState, setDifficultyState] = useState<{ request: string; value: Difficulty }>({ request: '', value: 'Beginner' })
+  const initialLevel = difficulties.includes(requestedLevel as Difficulty) ? requestedLevel as Difficulty : 'Beginner'
+  const [difficultyState, setDifficultyState] = useState<{ request: string; value: Difficulty }>({ request: '', value: initialLevel })
   const [length, setLength] = useState<ExplanationLength>('Detailed')
   const [exampleIndex, setExampleIndex] = useState(0)
   const [copied, setCopied] = useState(false)
@@ -49,7 +53,7 @@ export function LearnPage() {
 
   useEffect(() => {
     let active = true
-    getLearningTopic(slug.replaceAll('-', ' ')).then((result) => {
+    getLearningTopic(slug.replaceAll('-', ' '), initialLevel, searchIntent).then((result) => {
       if (!active) return
       setTopicResult({ request: slug, topic: result })
       addHistory({ slug: result.slug, title: result.title, visitedAt: Date.now() })
@@ -57,7 +61,7 @@ export function LearnPage() {
       if (active) setLoadError({ request: slug, message: reason instanceof Error ? reason.message : 'We could not load this topic. Please try again.' })
     })
     return () => { active = false }
-  }, [slug, addHistory])
+  }, [slug, addHistory, initialLevel, searchIntent])
 
   const explanation = useMemo(() => {
     if (!topic) return ''
@@ -116,9 +120,32 @@ export function LearnPage() {
             <section className="card-surface soft-shadow rounded-[20px] p-5 md:p-7">
               <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-green-soft text-forest"><Sparkles size={17} /></span><div><h2 className="text-[16px] font-bold">The simple version</h2><p className="mt-0.5 text-[10px] text-muted">Let’s start with the big picture</p></div></div><button onClick={copyExplanation} className="icon-button !h-9 !w-9" aria-label="Copy explanation">{copied ? <Check size={15} className="text-forest" /> : <Copy size={15} />}</button></div>
               <p className="lesson-copy">{explanation}</p>
-              <ConceptAnimation topic={topic} />
+              <ConceptAnimation topic={topic} level={difficulty} />
+              <div id="examples" className="mt-5 rounded-xl border border-line bg-paper/70 px-4 py-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-[10px] font-bold uppercase tracking-[.12em] text-forest">See it in real life</p>
+                  <span className="text-[9px] font-semibold text-muted">{(exampleIndex % topic.examples.length) + 1} of {topic.examples.length}</span>
+                </div>
+                <AnimatePresence mode="wait">
+                  <motion.p key={exampleIndex} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} className="text-[12px] leading-relaxed text-muted">
+                    {topic.examples[exampleIndex % topic.examples.length]}
+                  </motion.p>
+                </AnimatePresence>
+                <div className="mt-3 flex gap-2">
+                  {topic.examples.map((_, index) => (
+                    <button aria-label={`Show example ${index + 1}`} key={index} onClick={() => setExampleIndex(index)} className={`h-1.5 rounded-full transition-all ${index === exampleIndex % topic.examples.length ? 'w-6 bg-forest' : 'w-2 bg-[#dce2da]'}`} />
+                  ))}
+                </div>
+              </div>
               <div className="mt-5 flex items-center gap-2 border-t border-line pt-4 text-[10px] text-muted"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#fff3dc] text-[#aa822e]"><Lightbulb size={13} /></span>Good learning starts with a clear mental picture.</div>
             </section>
+
+            {topic.story && (
+              <section className="card-surface rounded-[20px] p-5 md:p-7">
+                <div className="mb-4 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf1ff] text-[#6d76ad]"><Sparkles size={17} /></span><div><h2 className="text-[16px] font-bold">A story to make it stick</h2><p className="mt-0.5 text-[10px] text-muted">Follow one small situation</p></div></div>
+                <p className="lesson-copy">{topic.story}</p>
+              </section>
+            )}
 
             <section id="analogy" className="card-surface rounded-[20px] p-5 md:p-7">
               <div className="mb-4 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#fff2e8] text-[#b8784e]"><Lightbulb size={17} /></span><div><h2 className="text-[16px] font-bold">Picture it this way</h2><p className="mt-0.5 text-[10px] text-muted">A familiar idea, a fresh perspective</p></div></div>
@@ -132,13 +159,7 @@ export function LearnPage() {
 
             <section className="card-surface overflow-hidden rounded-[20px]">
               <div className="flex items-center justify-between border-b border-line px-5 py-4 md:px-7"><div><p className="eyebrow mb-1">See the idea in motion</p><h2 className="text-[16px] font-bold">Interactive visual</h2></div><span className="rounded-full border border-line px-2.5 py-1 text-[9px] font-semibold text-muted">Try it yourself</span></div>
-              <Visualization topic={topic} />
-            </section>
-
-            <section id="examples" className="card-surface rounded-[20px] p-5 md:p-7">
-              <div className="mb-4 flex items-center justify-between"><div><p className="eyebrow mb-1">Connect it to real life</p><h2 className="text-[16px] font-bold">A few examples</h2></div><span className="text-[10px] font-semibold text-muted">{(exampleIndex % topic.examples.length) + 1} of {topic.examples.length}</span></div>
-              <AnimatePresence mode="wait"><motion.div key={exampleIndex} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} className="rounded-xl bg-paper px-4 py-4 text-[12px] leading-relaxed text-muted">{topic.examples[exampleIndex % topic.examples.length]}</motion.div></AnimatePresence>
-              <div className="mt-3 flex gap-2">{topic.examples.map((_, index) => <button aria-label={`Show example ${index + 1}`} key={index} onClick={() => setExampleIndex(index)} className={`h-1.5 rounded-full transition-all ${index === exampleIndex % topic.examples.length ? 'w-6 bg-forest' : 'w-2 bg-[#dce2da]'}`} />)}</div>
+              <Visualization topic={topic} level={difficulty} />
             </section>
 
             <section className="card-surface rounded-[20px] p-5 md:p-7">

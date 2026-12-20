@@ -5,11 +5,24 @@ import { useNavigate } from 'react-router-dom'
 import { TopicCard } from '../components/TopicCard'
 import { categories, topics } from '../data/topics'
 import { useLearningStore } from '../store/useLearningStore'
+import type { Difficulty } from '../types/learning'
 
 const popularTopics = ['How does the internet work?', 'What is machine learning?', 'Explain quantum physics', 'How does an aircraft engine work?']
+const learningLevels: Difficulty[] = ['Beginner', 'Intermediate', 'Advanced']
+
+function inferSearchIntent(query: string) {
+  const text = query.toLowerCase()
+  if (/\b(compare|difference|vs\.?|versus)\b/.test(text)) return 'compare'
+  if (/\b(example|examples|used in|real world|practical)\b/.test(text)) return 'example'
+  if (/\b(why|purpose|reason)\b/.test(text)) return 'reason'
+  if (/\b(how|work|works|process|steps)\b/.test(text)) return 'process'
+  if (/\b(what is|what are|explain|understand)\b/.test(text)) return 'overview'
+  return 'overview'
+}
 
 export function HomePage() {
   const [query, setQuery] = useState('')
+  const [level, setLevel] = useState<Difficulty>('Beginner')
   const [selectedCategory, setSelectedCategory] = useState('All')
   const navigate = useNavigate()
   const history = useLearningStore((state) => state.history)
@@ -18,7 +31,8 @@ export function HomePage() {
   function search(event?: FormEvent) {
     event?.preventDefault()
     if (!query.trim()) return
-    navigate(`/learn/${encodeURIComponent(query.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''))}`)
+    const intent = inferSearchIntent(query)
+    navigate(`/learn/${encodeURIComponent(query.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''))}?level=${level}&intent=${intent}`)
   }
 
   return (
@@ -39,10 +53,23 @@ export function HomePage() {
               <span className="hidden items-center gap-1 rounded-md border border-line px-1.5 py-1 text-[10px] text-muted sm:flex"><Command size={11} /> K</span>
               <button type="submit" className="primary-button min-h-[44px] shrink-0 px-4">Explore <ArrowRight size={15} /></button>
             </form>
+            <div className="mt-3 flex items-center gap-2 text-[10px] text-muted">
+              <span className="mr-1 font-semibold">My level</span>
+              {learningLevels.map((item) => (
+                <button
+                  type="button"
+                  key={item}
+                  onClick={() => setLevel(item)}
+                  className={`rounded-full border px-2.5 py-1.5 font-semibold transition ${level === item ? 'border-[#2f6d50] bg-green-soft text-forest' : 'border-line bg-surface hover:border-[#bfd3c0]'}`}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-2 text-[11px]">
               <span className="mr-1 font-semibold text-muted">Try</span>
-              {popularTopics.slice(0, 3).map((topic) => <button key={topic} onClick={() => { setQuery(topic); navigate(`/learn/${topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`) }} className="rounded-full border border-line bg-surface px-2.5 py-1.5 text-muted transition hover:border-[#bfd3c0] hover:text-forest">{topic}</button>)}
+              {popularTopics.slice(0, 3).map((topic) => <button key={topic} onClick={() => { setQuery(topic); navigate(`/learn/${topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}?level=${level}&intent=${inferSearchIntent(topic)}`) }} className="rounded-full border border-line bg-surface px-2.5 py-1.5 text-muted transition hover:border-[#bfd3c0] hover:text-forest">{topic}</button>)}
             </div>
 
             <div className="mt-10 flex items-center gap-3">

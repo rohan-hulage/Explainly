@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowDown, ArrowRight, Pause, Play, RotateCcw, Server, Smartphone } from 'lucide-react'
-import type { LearningTopic } from '../types/learning'
+import type { Difficulty, LearningTopic } from '../types/learning'
 
 function TokenizationConceptAnimation() {
   const [playing, setPlaying] = useState(true)
@@ -565,40 +565,54 @@ function PcfConceptAnimation() {
   )
 }
 
-export function ConceptAnimation({ topic }: { topic: LearningTopic }) {
+export function ConceptAnimation({ topic, level = 'Beginner' }: { topic: LearningTopic; level?: Difficulty }) {
+  let animation: ReactNode
   if (topic.visualization === 'tokenization') {
-    return <TokenizationConceptAnimation />
+    animation = <TokenizationConceptAnimation />
+  } else if (topic.visualization === 'pcf') {
+    animation = <PcfConceptAnimation />
+  } else if (topic.visualization === 'tcpip') {
+    animation = <TcpIpConceptAnimation />
+  } else if (topic.visualization === 'spfx') {
+    animation = <SpfxConceptAnimation />
+  } else if (topic.visualization === 'http') {
+    animation = <HttpConceptAnimation />
+  } else if (topic.visualization === 'neural') {
+    animation = <NeuralConceptAnimation />
+  } else if (topic.visualization === 'binary') {
+    animation = <BinaryConceptAnimation />
+  } else if (topic.visualization === 'solar') {
+    animation = <SolarConceptAnimation />
+  } else {
+    animation = <GenericConceptAnimation topic={topic} level={level} />
   }
-  if (topic.visualization === 'pcf') {
-    return <PcfConceptAnimation />
-  }
-  if (topic.visualization === 'tcpip') {
-    return <TcpIpConceptAnimation />
-  }
-  if (topic.visualization === 'spfx') {
-    return <SpfxConceptAnimation />
-  }
-  if (topic.visualization === 'http') {
-    return <HttpConceptAnimation />
-  }
-  if (topic.visualization === 'neural') {
-    return <NeuralConceptAnimation />
-  }
-  if (topic.visualization === 'binary') {
-    return <BinaryConceptAnimation />
-  }
-  if (topic.visualization === 'solar') {
-    return <SolarConceptAnimation />
-  }
-  return <GenericConceptAnimation topic={topic} />
+
+  const depthCopy = level === 'Advanced'
+    ? 'Advanced view: follow relationships, edge cases, and system-level behavior.'
+    : level === 'Intermediate'
+      ? 'Intermediate view: connect the main parts and notice how they influence one another.'
+      : 'Beginner view: focus on the core idea and one clear mental model.'
+
+  return (
+    <div key={`${topic.slug}-${level}`}>
+      {animation}
+      {topic.visualization !== 'generic' && (
+        <div className="mt-2 rounded-xl border border-line bg-surface px-3 py-2 text-[9px] leading-relaxed text-muted">
+          <span className="mr-1 font-bold text-forest">{level}:</span>{depthCopy}
+        </div>
+      )}
+    </div>
+  )
 }
 
-function GenericConceptAnimation({ topic }: { topic: LearningTopic }) {
+function GenericConceptAnimation({ topic, level }: { topic: LearningTopic; level: Difficulty }) {
   const [activeStep, setActiveStep] = useState(0)
   const [playing, setPlaying] = useState(true)
-  const stages = topic.animation?.phases?.length
+  const allStages = topic.animation?.phases?.length
     ? topic.animation.phases
-    : topic.steps.slice(0, 3)
+    : topic.steps
+  const visibleStageCount = level === 'Beginner' ? Math.min(3, allStages.length) : level === 'Intermediate' ? Math.min(5, allStages.length) : allStages.length
+  const stages = allStages.slice(0, Math.max(1, visibleStageCount))
 
   useEffect(() => {
     if (!playing) return
@@ -608,19 +622,21 @@ function GenericConceptAnimation({ topic }: { topic: LearningTopic }) {
     return () => window.clearInterval(timer)
   }, [playing, stages.length])
 
-  const nodeLabels = topic.animation?.nodes?.length
+  const allNodeLabels = topic.animation?.nodes?.length
     ? topic.animation.nodes.map((node) => node.label)
     : stages.map((step) => {
     const words = step.replace(/[.!?]$/, '').split(' ')
     return words.slice(0, 3).join(' ')
   })
+  const visibleNodeCount = level === 'Beginner' ? Math.min(4, allNodeLabels.length) : level === 'Intermediate' ? Math.min(6, allNodeLabels.length) : allNodeLabels.length
+  const nodeLabels = allNodeLabels.slice(0, Math.max(1, visibleNodeCount))
 
   return (
     <div className="mt-5 overflow-hidden rounded-2xl border border-line bg-[#f7f9f5] dark:bg-[#18221b]">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <div>
-          <p className="text-[10px] font-bold text-forest">Watch the idea unfold</p>
-          <p className="mt-0.5 text-[9px] text-muted">Step {activeStep + 1} of {topic.steps.length}</p>
+          <p className="text-[10px] font-bold text-forest">{topic.animation?.title ?? 'Watch the idea unfold'}</p>
+          <p className="mt-0.5 text-[9px] text-muted">Step {activeStep + 1} of {stages.length}</p>
         </div>
         <button
           type="button"
@@ -632,47 +648,89 @@ function GenericConceptAnimation({ topic }: { topic: LearningTopic }) {
         </button>
       </div>
 
-      <div className="relative grid h-[126px] grid-cols-3 items-center px-4">
-        {nodeLabels.map((label, index) => (
-          <div key={label} className="z-10 flex flex-col items-center gap-2">
-            <motion.div
-              animate={{
-                scale: activeStep % nodeLabels.length === index ? [1, 1.12, 1] : 1,
-                y: activeStep % nodeLabels.length === index ? [0, -4, 0] : 0,
-              }}
-              transition={{ duration: 1.1, repeat: playing && activeStep % nodeLabels.length === index ? Infinity : 0 }}
-              className={`flex h-12 w-12 items-center justify-center rounded-2xl border text-[11px] font-extrabold shadow-sm ${
-                activeStep % nodeLabels.length === index
-                  ? 'border-[#8bb895] bg-[#e3f0e5] text-[#397150]'
-                  : 'border-line bg-surface text-muted'
-              }`}
-            >
-              {index + 1}
-            </motion.div>
-            <motion.span
-              animate={{ opacity: activeStep % nodeLabels.length === index ? 1 : 0.58 }}
-              className="text-[9px] font-bold"
-            >
-              {label}
-            </motion.span>
+      <div className="relative flex h-[126px] items-center justify-center px-4">
+        {topic.animation?.kind === 'comparison' ? (
+          <div className="grid w-full max-w-[420px] grid-cols-2 gap-3">
+            {nodeLabels.slice(0, 2).map((label, index) => (
+              <motion.div
+                key={label}
+                animate={{ y: activeStep % 2 === index ? [0, -4, 0] : 0, borderColor: activeStep % 2 === index ? '#85a98d' : '#dfe5dd' }}
+                className="z-10 rounded-xl border bg-surface px-3 py-4 text-center"
+              >
+                <p className="text-[9px] font-bold">{label}</p>
+              </motion.div>
+            ))}
           </div>
-        ))}
-
-        <svg className="absolute inset-x-4 top-0 h-full w-[calc(100%-32px)]" viewBox="0 0 600 126" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M88 63H512" fill="none" stroke="#cfdacf" strokeWidth="2" strokeDasharray="6 8" />
-          <motion.circle
-            key={activeStep}
-            r="7"
-            cy="63"
-            fill={topic.visualization === 'solar' ? '#e7b84d' : '#5c9a6b'}
-            initial={{ cx: 88, opacity: 0 }}
-            animate={{
-              cx: activeStep % nodeLabels.length === 0 ? [88, 300] : activeStep % nodeLabels.length === 1 ? [300, 512] : [512, 88],
-              opacity: [0, 1, 1, 0],
-            }}
-            transition={{ duration: 2.1, repeat: playing ? Infinity : 0, ease: 'easeInOut' }}
-          />
-        </svg>
+        ) : topic.animation?.kind === 'hierarchy' ? (
+          <div className="flex w-full flex-col items-center gap-3">
+            {nodeLabels.slice(0, 1).map((label) => (
+              <motion.div key={label} animate={{ scale: activeStep === 0 ? [1, 1.06, 1] : 1 }} className="z-10 rounded-xl border border-[#91b89a] bg-[#edf5ee] px-4 py-2 text-[9px] font-bold">{label}</motion.div>
+            ))}
+            <div className="flex w-full justify-around gap-2">
+              {nodeLabels.slice(1).map((label, index) => (
+                <motion.div key={label} animate={{ y: activeStep === index + 1 ? [0, -4, 0] : 0 }} className="z-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 py-2 text-center text-[8px] font-bold">{label}</motion.div>
+              ))}
+            </div>
+          </div>
+        ) : topic.animation?.kind === 'cycle' ? (
+          <div className="relative h-24 w-24 rounded-full border-2 border-dashed border-[#bfd3c0]">
+            {nodeLabels.map((label, index) => {
+              const angle = (index / Math.max(nodeLabels.length, 1)) * Math.PI * 2 - Math.PI / 2
+              return (
+                <motion.div
+                  key={label}
+                  animate={{ scale: activeStep % nodeLabels.length === index ? [1, 1.12, 1] : 1 }}
+                  className={`absolute flex h-9 w-9 items-center justify-center rounded-full border text-[7px] font-bold ${activeStep % nodeLabels.length === index ? 'border-[#85a98d] bg-[#edf5ee] text-forest' : 'border-line bg-surface text-muted'}`}
+                  style={{ left: `calc(50% + ${Math.cos(angle) * 38}px - 18px)`, top: `calc(50% + ${Math.sin(angle) * 38}px - 18px)` }}
+                >
+                  {label.slice(0, 3)}
+                </motion.div>
+              )
+            })}
+          </div>
+        ) : topic.animation?.kind === 'timeline' ? (
+          <div className="flex w-full items-start overflow-x-auto px-2">
+            {nodeLabels.map((label, index) => (
+              <motion.div key={label} animate={{ y: activeStep === index ? [0, -5, 0] : 0 }} className="flex min-w-[82px] flex-1 flex-col items-center">
+                <span className={`z-10 flex h-8 w-8 items-center justify-center rounded-full border text-[8px] font-bold ${activeStep === index ? 'border-forest bg-forest text-white' : 'border-line bg-surface text-muted'}`}>{index + 1}</span>
+                <span className="mt-2 text-center text-[8px] font-bold text-muted">{label}</span>
+              </motion.div>
+            ))}
+          </div>
+        ) : topic.animation?.kind === 'network' ? (
+          <div
+            className="grid w-full items-center gap-2"
+            style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(nodeLabels.length, 2), 6)}, minmax(0, 1fr))` }}
+          >
+            {nodeLabels.map((label, index) => (
+              <motion.div key={label} animate={{ scale: activeStep === index ? [1, 1.08, 1] : 1 }} className={`z-10 rounded-xl border px-2 py-3 text-center text-[8px] font-bold ${activeStep === index ? 'border-[#91b89a] bg-[#edf5ee] text-forest' : 'border-line bg-surface text-muted'}`}>{label}</motion.div>
+            ))}
+          </div>
+        ) : topic.animation?.kind === 'parts' || topic.animation?.kind === 'cards' ? (
+          <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3">
+            {nodeLabels.map((label, index) => (
+              <motion.div key={label} animate={{ y: activeStep === index ? [0, -4, 0] : 0 }} className={`rounded-xl border px-2 py-3 text-center text-[8px] font-bold ${activeStep === index ? 'border-[#91b89a] bg-[#edf5ee] text-forest' : 'border-line bg-surface text-muted'}`}>{label}</motion.div>
+            ))}
+          </div>
+        ) : (
+          <div
+            className="grid w-full items-center gap-2"
+            style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(nodeLabels.length, 2), 6)}, minmax(0, 1fr))` }}
+          >
+            {nodeLabels.map((label, index) => (
+              <motion.div
+                key={label}
+                animate={{ scale: activeStep % nodeLabels.length === index ? [1, 1.08, 1] : 1, y: activeStep % nodeLabels.length === index ? [0, -4, 0] : 0 }}
+                transition={{ duration: 1.1, repeat: playing && activeStep % nodeLabels.length === index ? Infinity : 0 }}
+                className={`z-10 mx-auto flex min-h-12 w-full max-w-[100px] items-center justify-center rounded-xl border px-2 py-3 text-center text-[8px] font-bold shadow-sm ${
+                  activeStep % nodeLabels.length === index ? 'border-[#8bb895] bg-[#e3f0e5] text-[#397150]' : 'border-line bg-surface text-muted'
+                }`}
+              >
+                {label}
+              </motion.div>
+            ))}
+          </div>
+        )}
       </div>
 
       <AnimatePresence mode="wait">
@@ -1090,14 +1148,18 @@ function PcfVisualization() {
   )
 }
 
-function GenericVisualization({ topic }: { topic: LearningTopic }) {
+function GenericVisualization({ topic, level }: { topic: LearningTopic; level: Difficulty }) {
   const [activeStep, setActiveStep] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const stages = topic.animation?.phases?.length ? topic.animation.phases : topic.steps
-  const nodes = topic.animation?.nodes?.length ? topic.animation.nodes : topic.steps.map((step, index) => ({
+  const allStages = topic.animation?.phases?.length ? topic.animation.phases : topic.steps
+  const visibleStageCount = level === 'Beginner' ? Math.min(3, allStages.length) : level === 'Intermediate' ? Math.min(5, allStages.length) : allStages.length
+  const stages = allStages.slice(0, Math.max(1, visibleStageCount))
+  const allNodes = topic.animation?.nodes?.length ? topic.animation.nodes : topic.steps.map((step, index) => ({
     label: `Step ${index + 1}`,
     detail: step,
   }))
+  const visibleNodeCount = level === 'Beginner' ? Math.min(4, allNodes.length) : level === 'Intermediate' ? Math.min(6, allNodes.length) : allNodes.length
+  const nodes = allNodes.slice(0, Math.max(1, visibleNodeCount))
 
   useEffect(() => {
     if (!playing) return
@@ -1113,8 +1175,8 @@ function GenericVisualization({ topic }: { topic: LearningTopic }) {
     <div className="p-5 md:p-7">
       <div className="mb-5 flex items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold">{topic.title}: follow the process</p>
-          <p className="mt-1 text-[10px] text-muted">Select a stage or let the explanation run</p>
+          <p className="text-[11px] font-bold">{topic.animation?.title ?? `${topic.title}: follow the idea`}</p>
+          <p className="mt-1 text-[10px] text-muted">Select a part or let the teacher guide you</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -1147,28 +1209,83 @@ function GenericVisualization({ topic }: { topic: LearningTopic }) {
           <p className="mt-1 text-[12px] font-bold text-forest">{topic.title}</p>
         </motion.div>
 
-        <div className="mt-5 grid gap-2 sm:grid-cols-2">
-          {nodes.map((node, index) => (
-            <button
-              type="button"
-              key={`${node.label}-${index}`}
-              onClick={() => { setActiveStep(index); setPlaying(false) }}
-              className={`relative min-h-[74px] rounded-xl border p-3 text-left transition ${
-                activeStep === index
-                  ? 'border-[#91b89a] bg-[#edf5ee] shadow-sm dark:bg-[#213126]'
-                  : 'border-line bg-surface text-muted'
-              }`}
-            >
-              <span className={`mb-2 flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold ${
-                activeStep === index ? 'bg-forest text-white' : 'bg-[#eef1ec] text-muted'
-              }`}>
-                {index + 1}
-              </span>
-              <span className="block text-[9px] font-bold leading-relaxed">{node.label}</span>
-              {node.detail && <span className="mt-1 block text-[8px] leading-relaxed text-muted">{node.detail}</span>}
-            </button>
-          ))}
-        </div>
+        {topic.animation?.kind === 'cycle' ? (
+          <div className="relative mx-auto mt-5 h-[150px] w-[150px] rounded-full border-2 border-dashed border-[#bfd3c0]">
+            {nodes.map((node, index) => {
+              const angle = (index / Math.max(nodes.length, 1)) * Math.PI * 2 - Math.PI / 2
+              return (
+                <button
+                  type="button"
+                  key={`${node.label}-${index}`}
+                  onClick={() => { setActiveStep(index); setPlaying(false) }}
+                  className={`absolute flex h-10 w-10 items-center justify-center rounded-full border text-[7px] font-bold ${
+                    activeStep === index ? 'border-[#85a98d] bg-[#edf5ee] text-forest' : 'border-line bg-surface text-muted'
+                  }`}
+                  style={{ left: `calc(50% + ${Math.cos(angle) * 70}px - 20px)`, top: `calc(50% + ${Math.sin(angle) * 70}px - 20px)` }}
+                >
+                  {node.label.slice(0, 5)}
+                </button>
+              )
+            })}
+          </div>
+        ) : topic.animation?.kind === 'comparison' ? (
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            {nodes.slice(0, 2).map((node, index) => (
+              <button type="button" key={`${node.label}-${index}`} onClick={() => { setActiveStep(index); setPlaying(false) }} className={`min-h-[92px] rounded-2xl border p-4 text-center ${activeStep === index ? 'border-[#91b89a] bg-[#edf5ee] dark:bg-[#213126]' : 'border-line bg-surface text-muted'}`}>
+                <span className="block text-[10px] font-bold text-ink">{node.label}</span>
+                {node.detail && <span className="mt-2 block text-[8px] leading-relaxed">{node.detail}</span>}
+              </button>
+            ))}
+          </div>
+        ) : topic.animation?.kind === 'network' ? (
+          <div
+            className="mt-5 grid grid-cols-1 gap-2"
+            style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(nodes.length, 2), 6)}, minmax(0, 1fr))` }}
+          >
+            {nodes.map((node, index) => (
+              <button type="button" key={`${node.label}-${index}`} onClick={() => { setActiveStep(index); setPlaying(false) }} className={`relative min-h-[92px] rounded-2xl border p-3 text-center ${activeStep === index ? 'border-[#91b89a] bg-[#edf5ee] dark:bg-[#213126]' : 'border-line bg-surface text-muted'}`}>
+                <span className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-surface text-[9px] font-bold">{index + 1}</span>
+                <span className="mt-2 block text-[9px] font-bold text-ink">{node.label}</span>
+                {node.detail && <span className="mt-1 block text-[8px] leading-relaxed">{node.detail}</span>}
+              </button>
+            ))}
+          </div>
+        ) : topic.animation?.kind === 'timeline' ? (
+          <div className="mt-5 flex items-start overflow-x-auto px-2">
+            {nodes.map((node, index) => (
+              <button type="button" key={`${node.label}-${index}`} onClick={() => { setActiveStep(index); setPlaying(false) }} className="flex min-w-[105px] flex-1 flex-col items-center">
+                <span className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border text-[9px] font-bold ${activeStep === index ? 'border-forest bg-forest text-white' : 'border-line bg-surface text-muted'}`}>{index + 1}</span>
+                {index < nodes.length - 1 && <span className="absolute mt-4 h-px w-[105px] translate-x-1/2 border-t border-dashed border-[#bfd3c0]" />}
+                <span className="mt-2 text-[9px] font-bold text-ink">{node.label}</span>
+                {node.detail && <span className="mt-1 text-[8px] leading-relaxed text-muted">{node.detail}</span>}
+              </button>
+            ))}
+          </div>
+        ) : topic.animation?.kind === 'hierarchy' ? (
+          <div className="mt-5 flex flex-col items-center gap-3">
+            {nodes.slice(0, 1).map((node, index) => (
+              <button type="button" key={node.label} onClick={() => { setActiveStep(index); setPlaying(false) }} className={`rounded-xl border px-5 py-3 text-[9px] font-bold ${activeStep === index ? 'border-[#91b89a] bg-[#edf5ee] text-forest' : 'border-line bg-surface'}`}>{node.label}</button>
+            ))}
+            <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
+              {nodes.slice(1).map((node, index) => (
+                <button type="button" key={`${node.label}-${index}`} onClick={() => { setActiveStep(index + 1); setPlaying(false) }} className={`rounded-xl border px-2 py-3 text-[8px] font-bold ${activeStep === index + 1 ? 'border-[#91b89a] bg-[#edf5ee] text-forest' : 'border-line bg-surface text-muted'}`}>{node.label}</button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div
+            className="mt-5 grid grid-cols-2 gap-2"
+            style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(nodes.length, 2), 6)}, minmax(0, 1fr))` }}
+          >
+            {nodes.map((node, index) => (
+              <button type="button" key={`${node.label}-${index}`} onClick={() => { setActiveStep(index); setPlaying(false) }} className={`min-h-[88px] rounded-xl border p-3 text-left ${activeStep === index ? 'border-[#91b89a] bg-[#edf5ee] shadow-sm dark:bg-[#213126]' : 'border-line bg-surface text-muted'}`}>
+                <span className="mb-2 flex h-5 w-5 items-center justify-center rounded-full border border-line bg-surface text-[8px] font-bold">{index + 1}</span>
+                <span className="block text-[9px] font-bold text-ink">{node.label}</span>
+                {node.detail && <span className="mt-1 block text-[8px] leading-relaxed">{node.detail}</span>}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-surface px-3.5 py-3">
@@ -1191,7 +1308,7 @@ function GenericVisualization({ topic }: { topic: LearningTopic }) {
   )
 }
 
-export function Visualization({ topic }: { topic: LearningTopic }) {
+export function Visualization({ topic, level = 'Beginner' }: { topic: LearningTopic; level?: Difficulty }) {
   switch (topic.visualization) {
     case 'http': return <HttpVisualization />
     case 'tcpip': return <TcpIpVisualization />
@@ -1201,6 +1318,6 @@ export function Visualization({ topic }: { topic: LearningTopic }) {
     case 'solar': return <SolarVisualization />
     case 'tokenization': return <TokenizationVisualization />
     case 'pcf': return <PcfVisualization />
-    default: return <GenericVisualization topic={topic} />
+    default: return <GenericVisualization topic={topic} level={level} />
   }
 }

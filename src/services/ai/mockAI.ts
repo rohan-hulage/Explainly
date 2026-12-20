@@ -1,40 +1,42 @@
 import { topics } from '../../data/topics'
 import type { LearningTopic } from '../../types/learning'
-import { learningPrompt } from './prompts'
 
-const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
-const TOPIC_CACHE_PREFIX = 'explainly-topic-v1:'
+const TOPIC_CACHE_PREFIX = 'explainly-topic-v4:'
 
-function topicCacheKey(slug: string) {
-  return `${TOPIC_CACHE_PREFIX}${slug}`
+function topicCacheKey(slug: string, level = 'Beginner', intent = 'overview') {
+  return `${TOPIC_CACHE_PREFIX}${slug}:${level.toLowerCase()}:${intent}`
 }
 
-function readCachedTopic(slug: string): LearningTopic | null {
+function readCachedTopic(slug: string, level = 'Beginner', intent = 'overview'): LearningTopic | null {
   if (typeof window === 'undefined') return null
   try {
-    const cached = window.localStorage.getItem(topicCacheKey(slug))
+    const cached = window.localStorage.getItem(topicCacheKey(slug, level, intent))
     return cached ? JSON.parse(cached) as LearningTopic : null
   } catch {
     return null
   }
 }
 
-function cacheTopic(topic: LearningTopic) {
+function cacheTopic(topic: LearningTopic, level = 'Beginner', intent = 'overview') {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(topicCacheKey(topic.slug), JSON.stringify(topic))
+    window.localStorage.setItem(topicCacheKey(topic.slug, level, intent), JSON.stringify(topic))
   } catch {
     // Storage can be unavailable or full. The topic remains usable for this session.
   }
 }
 
-export async function getLearningTopic(input: string): Promise<LearningTopic> {
-  await wait(550)
+export async function getLearningTopic(input: string, level = 'Beginner', intent = 'overview'): Promise<LearningTopic> {
   const normalized = input.trim().toLowerCase()
   const normalizedSlug = normalized
     .replaceAll(' ', '-')
     .replace(/[^a-z0-9-]+/g, '')
     .replace(/(^-|-$)/g, '')
+  if (!normalizedSlug) throw new Error('Enter a topic to start learning.')
+
+  const cached = readCachedTopic(normalizedSlug, level, intent)
+  if (cached) return cached
+
   const known = topics.find((topic) =>
     topic.title.toLowerCase() === normalized
     || topic.slug === normalized.replaceAll(' ', '-')
@@ -109,7 +111,7 @@ export async function getLearningTopic(input: string): Promise<LearningTopic> {
       ],
       related: ['TCP vs. UDP', 'How do routers work?', 'OSI model vs. TCP/IP model'],
     }
-    cacheTopic(topic)
+    cacheTopic(topic, level, intent)
     return topic
   }
 
@@ -299,14 +301,11 @@ export async function getLearningTopic(input: string): Promise<LearningTopic> {
     return topic
   }
 
-  const cached = readCachedTopic(normalizedSlug)
-  if (cached) return cached
-
   try {
     const aiResponse = await fetch('/api/topic', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: input.trim(), slug: normalizedSlug }),
+      body: JSON.stringify({ topic: input.trim(), slug: normalizedSlug, level, intent }),
     })
 
     if (!aiResponse.ok) {
@@ -329,40 +328,11 @@ export async function getLearningTopic(input: string): Promise<LearningTopic> {
 
     topic.slug = normalizedSlug
     topic.visualization = topic.visualization || 'generic'
-    cacheTopic(topic)
+    cacheTopic(topic, level, intent)
     return topic
   } catch (reason) {
-    if (reason instanceof Error && /not configured|failed|incomplete|fetch/i.test(reason.message)) {
-      // The curated fallback below keeps the demo usable when the server key is unavailable.
-    }
+    throw reason instanceof Error
+      ? reason
+      : new Error('We could not generate this topic right now. Please try again.')
   }
-
-  const title = input.trim().replace(/\s+/g, ' ').replace(/^./, (letter) => letter.toUpperCase())
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-  if (!slug) throw new Error('Enter a topic to start learning.')
-  void learningPrompt.replace('{{topic}}', title)
-  const topic: LearningTopic = {
-    slug,
-    title,
-    category: 'Explore',
-    description: `A clear, beginner-friendly introduction to ${title}.`,
-    readingTime: 5,
-    color: 'mint',
-    icon: 'sparkles',
-    visualization: 'generic',
-    explanation: `${title} can feel complicated at first, but the basic idea is simpler than it sounds. Think of it as a set of connected ideas that help explain how something works or why it matters. Start with the big picture, then connect each smaller piece to what you already know.`,
-    intermediate: `${title} is easier to understand as a system of connected ideas. Identify its main parts, look at how they influence one another, and use an example to see where the concept applies.`,
-    advanced: `${title} can be analyzed by defining its key components, the relationships between them, and the conditions under which the system behaves differently. Build a model, test it against examples, and refine the explanation where it falls short.`,
-    analogy: `Imagine explaining ${title} to a curious friend using something familiar from everyday life. The details may differ, but the same simple pattern helps make the new idea easier to picture.`,
-    steps: [`Start with the main question that ${title} helps answer.`, 'Notice the important parts and what each one does.', 'Follow how those parts affect one another.', 'Use a real example to check that the idea makes sense.'],
-    examples: [`Look for ${title} in something you use or experience every day.`, `Compare two familiar situations and notice where ${title} appears.`, `Try explaining ${title} in one sentence, then add one useful detail.`],
-    takeaways: [`${title} is easier to understand when broken into smaller ideas.`, 'Connect a new idea to something familiar.', 'Examples help turn an abstract explanation into something concrete.', 'Keep asking what each part does and why it matters.'],
-    quiz: [
-      { id: `${slug}-q1`, prompt: `What is a helpful first step when learning about ${title}?`, options: ['Understand the big picture', 'Memorize every detail immediately', 'Skip examples'], answer: 0, explanation: 'A clear big-picture model gives new details somewhere to fit.', kind: 'multiple-choice' },
-      { id: `${slug}-q2`, prompt: 'Connecting a new concept to a familiar example can make it easier to understand.', options: ['True', 'False'], answer: 0, explanation: 'Analogies and practical examples connect unfamiliar ideas to existing knowledge.', kind: 'true-false' },
-    ],
-    related: [`A beginner's guide to ${title}`, `Real-world examples of ${title}`, `Common questions about ${title}`],
-  }
-  cacheTopic(topic)
-  return topic
 }

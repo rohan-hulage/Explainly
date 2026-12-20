@@ -3,6 +3,140 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 
+function normalizeGeneratedTopic(topic: Record<string, unknown>, slug: string, requestedTopic: string, level = 'Beginner', intent = 'overview') {
+  const conceptText = `${requestedTopic} ${typeof topic.title === 'string' ? topic.title : ''}`.toLowerCase()
+  const requestedVisualization = typeof topic.visualization === 'string' ? topic.visualization : 'generic'
+  const visualizationAffinities: Record<string, RegExp> = {
+    http: /\b(internet|website|web page|dns|http|url)\b/,
+    tcpip: /\b(tcp|udp|ip model|tcp\/ip|internet protocol suite)\b/,
+    neural: /\b(machine learning|neural network|artificial intelligence|deep learning)\b/,
+    binary: /\bbinary search\b/,
+    solar: /\b(solar system|planet|planets|orbit)\b/,
+    tokenization: /\b(tokenization|tokenizer|tokens?|byte-pair encoding|subword)\b/,
+    pcf: /\b(pcf|power apps component framework)\b/,
+    spfx: /\b(spfx|sharepoint framework)\b/,
+  }
+  const safeVisualization = requestedVisualization === 'generic'
+    ? 'generic'
+    : visualizationAffinities[requestedVisualization]?.test(conceptText)
+      ? requestedVisualization
+      : 'generic'
+
+  const rawSteps = Array.isArray(topic.steps) ? topic.steps : []
+  const normalizedSteps = rawSteps.map((step) => {
+    if (typeof step === 'string') return step
+    if (step && typeof step === 'object') {
+      const item = step as { title?: unknown; detail?: unknown }
+      const title = typeof item.title === 'string' ? item.title : ''
+      const detail = typeof item.detail === 'string' ? item.detail : ''
+      return [title, detail].filter(Boolean).join(': ')
+    }
+    return ''
+  }).filter(Boolean)
+  const steps = normalizedSteps.length
+    ? normalizedSteps
+    : [`Identify the main question that ${requestedTopic} helps answer.`]
+
+  const rawQuiz = Array.isArray(topic.quiz) ? topic.quiz : []
+  const normalizedQuiz = rawQuiz.map((item, index) => {
+    if (item && typeof item === 'object') {
+      const question = item as {
+        id?: unknown
+        prompt?: unknown
+        question?: unknown
+        options?: unknown
+        answer?: unknown
+        explanation?: unknown
+        kind?: unknown
+      }
+      const options = Array.isArray(question.options)
+        ? question.options.filter((option): option is string => typeof option === 'string')
+        : []
+      const answerIndex = typeof question.answer === 'number'
+        ? question.answer
+        : options.findIndex((option) => option === question.answer)
+      return {
+        id: typeof question.id === 'string' ? question.id : `${slug}-q${index + 1}`,
+        prompt: typeof question.prompt === 'string'
+          ? question.prompt
+          : typeof question.question === 'string' ? question.question : 'What did you learn?',
+        options,
+        answer: answerIndex >= 0 ? answerIndex : 0,
+        explanation: typeof question.explanation === 'string'
+          ? question.explanation
+          : 'This answer matches the explanation above.',
+        kind: question.kind === 'true-false' || question.kind === 'scenario' ? question.kind : 'multiple-choice',
+      }
+    }
+    return {
+      id: `${slug}-q${index + 1}`,
+      prompt: 'What did you learn?',
+      options: ['Review the explanation', 'Skip this question'],
+      answer: 0,
+      explanation: 'The explanation above covers this idea.',
+      kind: 'multiple-choice',
+    }
+  })
+  const quiz = normalizedQuiz.length
+    ? normalizedQuiz
+    : [{
+        id: `${slug}-q1`,
+        prompt: `What is a helpful first step for understanding ${requestedTopic}?`,
+        options: ['Start with the main idea', 'Memorize every detail first'],
+        answer: 0,
+        explanation: 'A clear big-picture model gives the smaller details somewhere to fit.',
+        kind: 'multiple-choice',
+      }]
+
+  const animation = topic.animation && typeof topic.animation === 'object'
+    ? topic.animation as Record<string, unknown>
+    : {}
+  const animationKinds = ['process', 'network', 'comparison', 'timeline', 'hierarchy', 'cycle', 'parts', 'cards']
+  const nodes = Array.isArray(animation.nodes)
+    ? animation.nodes.filter((node): node is Record<string, unknown> => Boolean(node) && typeof node === 'object')
+        .map((node) => ({
+          label: typeof node.label === 'string' ? node.label : 'Key part',
+          ...(typeof node.detail === 'string' ? { detail: node.detail } : {}),
+        }))
+    : []
+  const phases = Array.isArray(animation.phases)
+    ? animation.phases.filter((phase): phase is string => typeof phase === 'string')
+    : []
+
+  return {
+    slug,
+    title: typeof topic.title === 'string' ? topic.title : requestedTopic,
+    category: typeof topic.category === 'string' ? topic.category : 'Explore',
+    description: typeof topic.description === 'string' ? topic.description : `A clear introduction to ${requestedTopic}.`,
+    readingTime: typeof topic.readingTime === 'number' ? topic.readingTime : 5,
+    color: typeof topic.color === 'string' ? topic.color : 'mint',
+    icon: typeof topic.icon === 'string' ? topic.icon : 'sparkles',
+    visualization: safeVisualization,
+    explanation: typeof topic.explanation === 'string' ? topic.explanation : `${requestedTopic} is easier to understand when you start with the main idea and connect it to a concrete example.`,
+    intermediate: typeof topic.intermediate === 'string' ? topic.intermediate : undefined,
+    advanced: typeof topic.advanced === 'string' ? topic.advanced : undefined,
+    learningLevel: ['Beginner', 'Intermediate', 'Advanced'].includes(level) ? level : 'Beginner',
+    learningIntent: ['overview', 'process', 'reason', 'compare', 'example'].includes(intent) ? intent : 'overview',
+    analogy: typeof topic.analogy === 'string' ? topic.analogy : `Compare ${requestedTopic} with a familiar system, then notice how the smaller parts work together.`,
+    story: typeof topic.story === 'string' ? topic.story : undefined,
+    steps,
+    examples: Array.isArray(topic.examples) && topic.examples.some((example) => typeof example === 'string')
+      ? topic.examples.filter((example): example is string => typeof example === 'string')
+      : [`Use ${requestedTopic} as a lens for noticing a familiar real-world situation.`],
+    takeaways: Array.isArray(topic.takeaways) && topic.takeaways.some((takeaway) => typeof takeaway === 'string')
+      ? topic.takeaways.filter((takeaway): takeaway is string => typeof takeaway === 'string')
+      : [`Understand the central idea of ${requestedTopic} before memorizing details.`],
+    quiz,
+    related: Array.isArray(topic.related) ? topic.related.filter((item): item is string => typeof item === 'string') : [],
+    animation: {
+      kind: typeof animation.kind === 'string' && animationKinds.includes(animation.kind) ? animation.kind : 'process',
+      title: typeof animation.title === 'string' ? animation.title : `${requestedTopic}: follow the idea`,
+      nodes,
+      phases,
+    },
+  }
+}
+
 function topicApiPlugin(apiKey: string): Plugin {
   const cacheDirectory = resolve(process.cwd(), '.explainly-cache')
 
@@ -22,7 +156,12 @@ function topicApiPlugin(apiKey: string): Plugin {
         request.on('data', (chunk) => { body += chunk })
         request.on('end', async () => {
           try {
-            const { topic, slug } = JSON.parse(body) as { topic?: string; slug?: string }
+            const { topic, slug, level = 'Beginner', intent = 'overview' } = JSON.parse(body) as {
+              topic?: string
+              slug?: string
+              level?: string
+              intent?: string
+            }
             if (!topic?.trim() || !slug?.trim()) {
               response.statusCode = 400
               response.setHeader('Content-Type', 'application/json')
@@ -31,11 +170,14 @@ function topicApiPlugin(apiKey: string): Plugin {
             }
 
             await mkdir(cacheDirectory, { recursive: true })
-            const cacheFile = resolve(cacheDirectory, `${slug.replace(/[^a-z0-9-]/gi, '-')}.json`)
+            const safeLevel = ['Beginner', 'Intermediate', 'Advanced'].includes(level) ? level : 'Beginner'
+            const safeIntent = ['overview', 'process', 'reason', 'compare', 'example'].includes(intent) ? intent : 'overview'
+            const cacheFile = resolve(cacheDirectory, `v5-${slug.replace(/[^a-z0-9-]/gi, '-')}-${safeLevel.toLowerCase()}-${safeIntent}.json`)
             try {
               const cached = await readFile(cacheFile, 'utf8')
+              const cachedTopic = normalizeGeneratedTopic(JSON.parse(cached) as Record<string, unknown>, slug, topic, safeLevel, safeIntent)
               response.setHeader('Content-Type', 'application/json')
-              response.end(cached)
+              response.end(JSON.stringify(cachedTopic))
               return
             } catch {
               // Cache miss.
@@ -48,19 +190,37 @@ function topicApiPlugin(apiKey: string): Plugin {
               return
             }
 
-            const prompt = `Create a beginner-friendly learning guide about "${topic.trim()}".
+            const prompt = `Create an approachable learning guide about "${topic.trim()}".
+Target learning level: ${safeLevel}.
+The learner's stated goal: ${safeIntent}. For "overview", lead with the central idea.
+For "process", emphasize sequence and cause-and-effect. For "reason", emphasize purpose and why it matters.
+For "compare", organize the explanation around meaningful similarities and differences.
+For "example", begin with a concrete scenario and keep the explanation grounded in practical use.
+Provide 5-8 practical examples, varied across everyday situations, a classroom analogy, a workplace use,
+a surprising or edge case, and (at higher levels) a technical or real-world system. Do not reuse
+the same example family or give only four-step diagrams with three nodes.
 Return JSON only with: slug, title, category, description, readingTime, color,
-icon, visualization, explanation, intermediate, advanced, analogy, steps,
+icon, visualization, explanation, intermediate, advanced, analogy, story, steps,
 examples, takeaways, quiz, related, and animation.
 The slug must be "${slug}".
 Visualization must be one of: http, tcpip, neural, binary, solar, tokenization, pcf, spfx, generic.
 Animation kind must be one of: process, network, comparison, timeline, hierarchy, cycle, parts, cards.
 Animation must contain kind, title, nodes, and phases. Nodes contain label and optional detail.
 Each phases item must be a short, concept-specific description of how the idea works.
-Do not repeat the same generic process animation for unrelated topics. Use only accurate information.`
+Choose cycle only for recurring systems, timeline for chronological change, network for relationships,
+comparison for alternatives, hierarchy for parent-child structure, parts for components,
+cards for categories or examples, and process for sequential transformation.
+Do not choose cycle or process merely because an animation has steps.
+Act as a patient teacher. Start with a concrete human story or familiar situation,
+then explain the central idea and move into precise but approachable details.
+Use a different opening hook for this topic; do not start with "Imagine" or "Think of"
+when another structure would be more natural. Do not repeat the same sentence or
+explanation across the explanation, story, analogy, examples, and takeaways.
+Do not repeat the same generic process animation for unrelated topics. Use accurate information.
+Do not invent facts, citations, equations, or quotations.`
 
             const geminiResponse = await fetch(
-              'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+              'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
               {
                 method: 'POST',
                 headers: {
@@ -95,40 +255,18 @@ Do not repeat the same generic process animation for unrelated topics. Use only 
             if (!text) throw new Error('Gemini returned an empty result')
 
             const generated = JSON.parse(text) as Record<string, unknown>
-            if (
-              typeof generated.title !== 'string'
-              || typeof generated.explanation !== 'string'
-              || !Array.isArray(generated.steps)
-              || !Array.isArray(generated.examples)
-              || !Array.isArray(generated.takeaways)
-              || !Array.isArray(generated.quiz)
-              || !Array.isArray(generated.related)
-              || typeof generated.animation !== 'object'
-              || generated.animation === null
-            ) {
-              throw new Error('Gemini returned an incomplete topic structure')
+            const requiredArrays = ['steps', 'examples', 'takeaways', 'quiz', 'related'] as const
+            const missingFields = [
+              ...(!generated.title ? ['title'] : []),
+              ...(!generated.explanation ? ['explanation'] : []),
+              ...(!generated.animation || typeof generated.animation !== 'object' ? ['animation'] : []),
+              ...requiredArrays.filter((field) => !Array.isArray(generated[field])).map((field) => field),
+            ]
+            if (missingFields.length) {
+              throw new Error(`Gemini returned an incomplete topic structure (missing: ${missingFields.join(', ')})`)
             }
 
-            const topicResult = JSON.stringify({
-              slug,
-              title: generated.title,
-              category: generated.category ?? 'Explore',
-              description: generated.description ?? `A clear introduction to ${topic.trim()}.`,
-              readingTime: typeof generated.readingTime === 'number' ? generated.readingTime : 5,
-              color: generated.color ?? 'mint',
-              icon: generated.icon ?? 'sparkles',
-              visualization: generated.visualization ?? 'generic',
-              explanation: generated.explanation,
-              intermediate: generated.intermediate,
-              advanced: generated.advanced,
-              analogy: generated.analogy ?? 'The idea becomes easier to understand when you compare it with a familiar system.',
-              steps: generated.steps,
-              examples: generated.examples,
-              takeaways: generated.takeaways,
-              quiz: generated.quiz,
-              related: generated.related,
-              animation: generated.animation,
-            })
+            const topicResult = JSON.stringify(normalizeGeneratedTopic(generated, slug, topic.trim(), safeLevel, safeIntent))
 
             await writeFile(cacheFile, topicResult, 'utf8')
             response.setHeader('Content-Type', 'application/json')
