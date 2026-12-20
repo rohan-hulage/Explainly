@@ -1,4 +1,4 @@
-export type VisualizationKind = 'http' | 'neural' | 'binary' | 'solar' | 'tokenization' | 'pcf' | 'generic'
+export type VisualizationKind = 'http' | 'tcpip' | 'neural' | 'binary' | 'solar' | 'tokenization' | 'pcf' | 'spfx' | 'generic'
 export type Difficulty = 'Beginner' | 'Intermediate' | 'Advanced'
 export type ExplanationLength = 'Short' | 'Detailed'
 
@@ -9,6 +9,20 @@ export interface QuizQuestion {
   answer: number
   explanation: string
   kind: 'multiple-choice' | 'true-false' | 'scenario'
+}
+
+export type AnimationKind = 'process' | 'network' | 'comparison' | 'timeline' | 'hierarchy' | 'cycle' | 'parts' | 'cards'
+
+export interface AnimationNode {
+  label: string
+  detail?: string
+}
+
+export interface AnimationPlan {
+  kind: AnimationKind
+  title: string
+  nodes: AnimationNode[]
+  phases: string[]
 }
 
 export interface LearningTopic {
@@ -29,6 +43,7 @@ export interface LearningTopic {
   related: string[]
   intermediate?: string
   advanced?: string
+  animation?: AnimationPlan
 }
 
 export interface TopicHistory {

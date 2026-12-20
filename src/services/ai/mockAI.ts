@@ -3,10 +3,38 @@ import type { LearningTopic } from '../../types/learning'
 import { learningPrompt } from './prompts'
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
+const TOPIC_CACHE_PREFIX = 'explainly-topic-v1:'
+
+function topicCacheKey(slug: string) {
+  return `${TOPIC_CACHE_PREFIX}${slug}`
+}
+
+function readCachedTopic(slug: string): LearningTopic | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const cached = window.localStorage.getItem(topicCacheKey(slug))
+    return cached ? JSON.parse(cached) as LearningTopic : null
+  } catch {
+    return null
+  }
+}
+
+function cacheTopic(topic: LearningTopic) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(topicCacheKey(topic.slug), JSON.stringify(topic))
+  } catch {
+    // Storage can be unavailable or full. The topic remains usable for this session.
+  }
+}
 
 export async function getLearningTopic(input: string): Promise<LearningTopic> {
   await wait(550)
   const normalized = input.trim().toLowerCase()
+  const normalizedSlug = normalized
+    .replaceAll(' ', '-')
+    .replace(/[^a-z0-9-]+/g, '')
+    .replace(/(^-|-$)/g, '')
   const known = topics.find((topic) =>
     topic.title.toLowerCase() === normalized
     || topic.slug === normalized.replaceAll(' ', '-')
@@ -15,10 +43,78 @@ export async function getLearningTopic(input: string): Promise<LearningTopic> {
     || (topic.visualization === 'binary' && /binary search/.test(normalized))
     || (topic.visualization === 'solar' && /solar system|planets/.test(normalized)),
   )
-  if (known) return known
+  if (known) {
+    cacheTopic(known)
+    return known
+  }
+
+  if (/tcp.?ip|tcp ip|tcp\/ip|internet protocol suite|network layers/.test(normalized)) {
+    const topic: LearningTopic = {
+      slug: 'tcp-ip-model',
+      title: 'TCP/IP model',
+      category: 'Computer Networks',
+      description: 'Follow a web request as it moves through the four layers of the TCP/IP protocol stack.',
+      readingTime: 8,
+      color: 'mint',
+      icon: 'network',
+      visualization: 'tcpip',
+      explanation: 'The TCP/IP model is a four-layer framework that explains how data travels across a network. Each layer has a focused job: applications create the message, transport manages end-to-end delivery, internet routing moves packets between networks, and network access sends the bits on the local link. The sending device wraps data in new information at every layer; the receiving device removes that information one layer at a time.',
+      intermediate: 'TCP/IP separates network communication into four responsibilities: application protocols format exchanges, the transport layer manages logical end-to-end communication, the internet layer addresses and routes datagrams, and the network access layer handles link delivery. Encapsulation adds a header at each layer, while a router forwards packets using the network destination rather than a process-level address.',
+      advanced: 'The TCP/IP suite uses a practical, protocol-oriented stack rather than a strict seven-layer implementation. TCP provides ordered, retransmitted byte-stream semantics at the transport layer, UDP provides datagram service, IP provides best-effort addressing and forwarding, and link protocols carry frames across physical or virtual networks. At each hop, IP packets are re-encapsulated in link frames while end-to-end segment content and addresses remain logically distinct.',
+      analogy: 'Think of sending a package through a postal system. The application writes the letter, TCP adds the delivery contract and tracking, IP adds destination and source addresses for routing, and the network access layer puts the package on the next truck or road. The destination reverses the process and opens each wrapper.',
+      steps: [
+        'The application creates data, such as an HTTP request asking for a web page.',
+        'TCP adds source and destination ports and divides the data into reliable segments.',
+        'IP adds source and destination IP addresses and turns segments into routable packets.',
+        'The network access layer adds local link information and sends frames to the next device.',
+        'Routers move packets across networks; the destination removes each layer’s wrapper.',
+      ],
+      examples: [
+        'Opening a website: HTTP creates a request, TCP splits it into segments, IP routes packets, and Wi-Fi carries each frame.',
+        'A live call: UDP may carry media datagrams quickly, while IP and the local network deliver them across the internet.',
+        'Downloading a file: TCP numbers segments and asks for missing pieces so the receiver can rebuild the complete file.',
+      ],
+      takeaways: [
+        'TCP/IP is a practical four-layer model for network communication.',
+        'Each layer solves a different problem and communicates with the layer above or below it.',
+        'Sending devices add headers in a process called encapsulation.',
+        'Receiving devices remove those headers in the reverse order.',
+        'TCP favors reliable delivery; UDP favors low-overhead, real-time delivery.',
+      ],
+      quiz: [
+        {
+          id: 'tcpip-1',
+          prompt: 'Which TCP/IP layer is responsible for routing packets between networks?',
+          options: ['Internet layer', 'Transport layer', 'Application layer'],
+          answer: 0,
+          explanation: 'The internet layer uses IP addresses and routing to move packets toward their destination.',
+          kind: 'multiple-choice',
+        },
+        {
+          id: 'tcpip-2',
+          prompt: 'What does encapsulation do while sending data?',
+          options: ['Adds a protocol header at each layer', 'Deletes the original application data', 'Converts every packet into a physical cable'],
+          answer: 0,
+          explanation: 'Each layer adds control information that the matching layer at the destination can read and remove.',
+          kind: 'multiple-choice',
+        },
+        {
+          id: 'tcpip-3',
+          prompt: 'A TCP segment reaches the internet layer. What does IP add before routing?',
+          options: ['Source and destination IP addresses', 'A human-readable website name', 'A Wi-Fi password'],
+          answer: 0,
+          explanation: 'IP adds addressing needed for routers to determine the next hop toward the destination network.',
+          kind: 'scenario',
+        },
+      ],
+      related: ['TCP vs. UDP', 'How do routers work?', 'OSI model vs. TCP/IP model'],
+    }
+    cacheTopic(topic)
+    return topic
+  }
 
   if (/power apps|powerplatform|power platform|pcf|component framework|custom control/.test(normalized)) {
-    return {
+    const topic: LearningTopic = {
       slug: 'what-is-pcf-in-power-platform',
       title: 'PCF in the Power Platform',
       category: 'Power Platform',
@@ -78,10 +174,78 @@ export async function getLearningTopic(input: string): Promise<LearningTopic> {
       ],
       related: ['What is Dataverse?', 'Canvas apps vs. model-driven apps', 'How do Power Apps controls communicate with data?'],
     }
+    cacheTopic(topic)
+    return topic
+  }
+
+  if (/^spfx$|sharepoint framework|spfx|sharepoint extension|sharepoint web part/.test(normalized)) {
+    const topic: LearningTopic = {
+      slug: 'what-is-spfx',
+      title: 'What is SPFx?',
+      category: 'SharePoint',
+      description: 'Learn how SharePoint Framework lets developers build modern, reusable experiences for SharePoint and Microsoft 365.',
+      readingTime: 8,
+      color: 'lavender',
+      icon: 'sparkles',
+      visualization: 'spfx',
+      explanation: 'SPFx means SharePoint Framework. It is Microsoft’s development model for building client-side customizations that run inside SharePoint and supported Microsoft 365 experiences. Developers use SPFx to create web parts, application customizers, field customizers, and other extensions using familiar web technologies such as TypeScript and React.',
+      intermediate: 'SPFx provides the supported web and lifecycle model for SharePoint customization. A solution declares its components in a manifest, the SharePoint host loads the component from the Microsoft 365 CDN or an approved location, and the component receives context, properties, and services from the host. It runs in the page alongside SharePoint UI rather than replacing SharePoint itself.',
+      advanced: 'SharePoint Framework is a local client-side development and packaging model for Microsoft 365. It uses TypeScript-based packages and manifests, supports framework-agnostic or React-based UI, exposes SharePoint-aware context and Microsoft Graph or REST integrations, and is deployed as an add-in-like package through the App Catalog. Components run in modern SharePoint pages and execute under the current user context with permission and tenancy boundaries enforced by Microsoft 365.',
+      analogy: 'Think of SharePoint as a house and SPFx components as purpose-built rooms or fixtures. SharePoint supplies the building, navigation, permissions, and data. An SPFx web part adds a custom feature inside a page, while an extension changes shared page areas such as the header or command surface.',
+      steps: [
+        'A developer creates an SPFx solution and chooses a component type, such as a web part or extension.',
+        'The component is built with TypeScript and web technologies, often using React.',
+        'The solution manifest declares the component’s properties, placement, and required resources.',
+        'The developer builds and deploys the package to the SharePoint App Catalog.',
+        'SharePoint loads the component in an approved page or site area and gives it context and host services.',
+      ],
+      examples: [
+        'A project dashboard web part reads Microsoft Planner or SharePoint list data and displays it on a team page.',
+        'An application customizer adds a shared notice banner across all pages in a site.',
+        'A field customizer replaces the visual presentation of a SharePoint list field while preserving the underlying value.',
+        'A property pane lets site editors configure a web part without editing code.',
+      ],
+      takeaways: [
+        'SPFx means SharePoint Framework.',
+        'It is Microsoft’s supported model for modern SharePoint customizations.',
+        'Common components include web parts, application customizers, and field customizers.',
+        'SPFx components use web technologies and run in the user’s SharePoint context.',
+        'Deployment normally uses an SPFx package and the SharePoint App Catalog.',
+      ],
+      quiz: [
+        {
+          id: 'spfx-1',
+          prompt: 'What is SharePoint Framework primarily used for?',
+          options: ['Building client-side customizations for SharePoint', 'Replacing Microsoft Entra user accounts', 'Creating SharePoint database servers'],
+          answer: 0,
+          explanation: 'SPFx is the supported framework for custom web parts and extensions in modern SharePoint.',
+          kind: 'multiple-choice',
+        },
+        {
+          id: 'spfx-2',
+          prompt: 'Which component is commonly used to show custom content inside a SharePoint page?',
+          options: ['An SPFx web part', 'A DNS record', 'A TCP segment'],
+          answer: 0,
+          explanation: 'SPFx web parts are designed to provide custom UI and functionality within SharePoint pages.',
+          kind: 'multiple-choice',
+        },
+        {
+          id: 'spfx-3',
+          prompt: 'An SPFx web part needs to access SharePoint list data. What should it use?',
+          options: ['The SharePoint context and supported SharePoint APIs', 'A direct modification of SharePoint server code', 'A browser cookie from every tenant'],
+          answer: 0,
+          explanation: 'SPFx components use supported SharePoint context, APIs, and Microsoft 365 services rather than server customization.',
+          kind: 'scenario',
+        },
+      ],
+      related: ['SPFx web part vs. SharePoint extension', 'How do SharePoint web parts work?', 'Deploying an SPFx solution'],
+    }
+    cacheTopic(topic)
+    return topic
   }
 
   if (/token|tokenization|bpe|subword/.test(normalized)) {
-    return {
+    const topic: LearningTopic = {
       slug: 'what-is-tokenization-in-llm',
       title: 'Tokenization in an LLM',
       category: 'Technology',
@@ -131,13 +295,53 @@ export async function getLearningTopic(input: string): Promise<LearningTopic> {
       ],
       related: ['How do large language models predict text?', 'What is an embedding?', 'Why do context windows have limits?'],
     }
+    cacheTopic(topic)
+    return topic
+  }
+
+  const cached = readCachedTopic(normalizedSlug)
+  if (cached) return cached
+
+  try {
+    const aiResponse = await fetch('/api/topic', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic: input.trim(), slug: normalizedSlug }),
+    })
+
+    if (!aiResponse.ok) {
+      const result = await aiResponse.json().catch(() => null) as { error?: string } | null
+      throw new Error(result?.error || `AI topic generation failed (${aiResponse.status})`)
+    }
+
+    const topic = await aiResponse.json() as LearningTopic
+    if (
+      !topic.title
+      || !topic.explanation
+      || !Array.isArray(topic.steps)
+      || !Array.isArray(topic.examples)
+      || !Array.isArray(topic.takeaways)
+      || !Array.isArray(topic.quiz)
+      || !Array.isArray(topic.related)
+    ) {
+      throw new Error('The AI returned an incomplete topic structure')
+    }
+
+    topic.slug = normalizedSlug
+    topic.visualization = topic.visualization || 'generic'
+    cacheTopic(topic)
+    return topic
+  } catch (reason) {
+    if (reason instanceof Error && /not configured|failed|incomplete|fetch/i.test(reason.message)) {
+      // The curated fallback below keeps the demo usable when the server key is unavailable.
+    }
   }
 
   const title = input.trim().replace(/\s+/g, ' ').replace(/^./, (letter) => letter.toUpperCase())
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
   if (!slug) throw new Error('Enter a topic to start learning.')
   void learningPrompt.replace('{{topic}}', title)
-  return {
+  const topic: LearningTopic = {
     slug,
     title,
     category: 'Explore',
@@ -159,4 +363,6 @@ export async function getLearningTopic(input: string): Promise<LearningTopic> {
     ],
     related: [`A beginner's guide to ${title}`, `Real-world examples of ${title}`, `Common questions about ${title}`],
   }
+  cacheTopic(topic)
+  return topic
 }

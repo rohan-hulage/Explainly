@@ -150,6 +150,154 @@ function HttpConceptAnimation() {
   )
 }
 
+function TcpIpConceptAnimation() {
+  const [activeStep, setActiveStep] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const steps = [
+    'The browser creates an HTTP request at the application layer.',
+    'TCP adds ports and turns the request into numbered segments.',
+    'IP wraps those segments in packets with source and destination addresses.',
+    'The network access layer creates frames and sends them across the local link.',
+    'The server removes each wrapper in reverse, then reads the HTTP request.',
+  ]
+  const layers = [
+    { label: 'Application', detail: 'HTTP', color: '#725f9d' },
+    { label: 'Transport', detail: 'TCP', color: '#4f8060' },
+    { label: 'Internet', detail: 'IP', color: '#a66f52' },
+    { label: 'Network access', detail: 'Frame', color: '#5b7d9d' },
+  ]
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => setActiveStep((current) => (current + 1) % steps.length), 2200)
+    return () => window.clearInterval(timer)
+  }, [playing, steps.length])
+
+  return (
+    <ConceptAnimationFrame
+      title="Watch an HTTP request reach a server"
+      step={activeStep}
+      stepCount={steps.length}
+      playing={playing}
+      onToggle={() => setPlaying((current) => !current)}
+      description={steps[activeStep]}
+    >
+      <div className="grid min-h-[178px] grid-cols-[68px_1fr_68px] items-center gap-3 px-3 py-4 sm:grid-cols-[82px_1fr_82px]">
+        <div className="z-10 flex flex-col items-center gap-2">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#cfe0d1] bg-surface text-[#4c7e59]"><Smartphone size={22} /></span>
+          <span className="text-[9px] font-bold text-muted">Your device</span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {layers.map((layer, index) => (
+            <motion.div
+              key={layer.label}
+              animate={{
+                scale: activeStep === index ? [1, 1.035, 1] : 1,
+                borderColor: activeStep === index ? layer.color : '#e2e6df',
+              }}
+              transition={{ duration: 1, repeat: playing && activeStep === index ? Infinity : 0 }}
+              className="relative z-10 min-h-[42px] rounded-xl border bg-surface px-2 py-2 shadow-sm"
+            >
+              <p className="text-[8px] font-bold text-muted">{layer.label}</p>
+              <p className="mt-0.5 text-[10px] font-extrabold" style={{ color: layer.color }}>{layer.detail}</p>
+            </motion.div>
+          ))}
+        </div>
+
+        <div className="z-10 flex flex-col items-center gap-2">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d9d3e7] bg-surface text-[#75689e]"><Server size={22} /></span>
+          <span className="text-[9px] font-bold text-muted">Web server</span>
+        </div>
+
+        <motion.div
+          className="absolute left-[15%] top-[86px] h-3 w-5 rounded-md border text-center text-[7px] font-bold"
+          animate={{
+            left: activeStep === 4 ? ['82%', '15%'] : ['15%', '82%'],
+            opacity: [0, 1, 1, 0],
+            backgroundColor: activeStep === 4 ? '#fff1eb' : '#edf5ee',
+            borderColor: activeStep === 4 ? '#c18a72' : '#91b89a',
+          }}
+          transition={{ duration: 1.8, repeat: playing ? Infinity : 0, ease: 'easeInOut' }}
+        >
+          {activeStep === 0 ? 'GET' : activeStep === 1 ? 'SEG' : activeStep === 2 ? 'IP' : '411'}
+        </motion.div>
+      </div>
+    </ConceptAnimationFrame>
+  )
+}
+
+function SpfxConceptAnimation() {
+  const [activeStep, setActiveStep] = useState(0)
+  const [playing, setPlaying] = useState(true)
+  const steps = [
+    'SharePoint provides the page, data, permissions, and user context.',
+    'The SPFx web part loads its React UI inside the SharePoint page.',
+    'The component calls supported SharePoint APIs or Microsoft 365 services.',
+    'SharePoint displays the result in context for the current user.',
+  ]
+  const nodes = [
+    { label: 'SharePoint host', detail: 'Page + context' },
+    { label: 'SPFx web part', detail: 'React + TypeScript' },
+    { label: 'Microsoft 365', detail: 'Data + services' },
+  ]
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => setActiveStep((current) => (current + 1) % steps.length), 2200)
+    return () => window.clearInterval(timer)
+  }, [playing, steps.length])
+
+  return (
+    <ConceptAnimationFrame
+      title="See how an SPFx web part fits into SharePoint"
+      step={activeStep}
+      stepCount={steps.length}
+      playing={playing}
+      onToggle={() => setPlaying((current) => !current)}
+      description={steps[activeStep]}
+    >
+      <div className="grid min-h-[126px] grid-cols-3 items-center gap-3 px-3 py-5">
+        {nodes.map((node, index) => (
+          <motion.div
+            key={node.label}
+            animate={{
+              y: (activeStep === index || activeStep === index + 1) ? [0, -5, 0] : 0,
+              scale: (activeStep === index || activeStep === index + 1) ? [1, 1.06, 1] : 1,
+            }}
+            transition={{ duration: 1, repeat: playing ? Infinity : 0 }}
+            className="z-10 flex flex-col items-center gap-2 text-center"
+          >
+            <div className={`flex h-12 w-12 items-center justify-center rounded-2xl border text-[9px] font-bold ${
+              (activeStep === index || activeStep === index + 1)
+                ? 'border-[#aaa1cb] bg-[#eeebf8] text-[#675c9e]'
+                : 'border-line bg-surface text-muted'
+            }`}>
+              {index === 0 ? 'SP' : index === 1 ? 'Fx' : '365'}
+            </div>
+            <div>
+              <p className="text-[8px] font-bold text-muted">{node.label}</p>
+              <p className="mt-0.5 text-[7px] text-muted">{node.detail}</p>
+            </div>
+          </motion.div>
+        ))}
+        <motion.div
+          className="absolute left-[16%] right-[16%] top-[68px] h-0.5 border-t-2 border-dashed border-[#c9c3dc]"
+          animate={{ opacity: [0.35, 1, 0.35] }}
+          transition={{ duration: 1.8, repeat: playing ? Infinity : 0 }}
+        />
+        <motion.div
+          className="absolute top-[59px] h-3 w-3 rounded-full bg-[#7669a8]"
+          animate={{
+            left: activeStep < 2 ? ['16%', '50%', '84%'] : ['84%', '50%', '16%'],
+          }}
+          transition={{ duration: 2.2, repeat: playing ? Infinity : 0 }}
+        />
+      </div>
+    </ConceptAnimationFrame>
+  )
+}
+
 function NeuralConceptAnimation() {
   const [activeStep, setActiveStep] = useState(0)
   const [playing, setPlaying] = useState(true)
@@ -424,6 +572,12 @@ export function ConceptAnimation({ topic }: { topic: LearningTopic }) {
   if (topic.visualization === 'pcf') {
     return <PcfConceptAnimation />
   }
+  if (topic.visualization === 'tcpip') {
+    return <TcpIpConceptAnimation />
+  }
+  if (topic.visualization === 'spfx') {
+    return <SpfxConceptAnimation />
+  }
   if (topic.visualization === 'http') {
     return <HttpConceptAnimation />
   }
@@ -442,7 +596,9 @@ export function ConceptAnimation({ topic }: { topic: LearningTopic }) {
 function GenericConceptAnimation({ topic }: { topic: LearningTopic }) {
   const [activeStep, setActiveStep] = useState(0)
   const [playing, setPlaying] = useState(true)
-  const stages = topic.steps.slice(0, 3)
+  const stages = topic.animation?.phases?.length
+    ? topic.animation.phases
+    : topic.steps.slice(0, 3)
 
   useEffect(() => {
     if (!playing) return
@@ -452,7 +608,9 @@ function GenericConceptAnimation({ topic }: { topic: LearningTopic }) {
     return () => window.clearInterval(timer)
   }, [playing, stages.length])
 
-  const nodeLabels = stages.map((step) => {
+  const nodeLabels = topic.animation?.nodes?.length
+    ? topic.animation.nodes.map((node) => node.label)
+    : stages.map((step) => {
     const words = step.replace(/[.!?]$/, '').split(' ')
     return words.slice(0, 3).join(' ')
   })
@@ -551,6 +709,168 @@ function HttpVisualization() {
         <span className="absolute left-[17%] top-2 text-[9px] font-semibold text-[#4a8d5c]">REQUEST →</span><span className="absolute right-[17%] bottom-2 text-[9px] font-semibold text-[#b87953]">← REPLY</span>
       </div>
       <div className="flex items-center justify-between rounded-xl bg-surface px-3.5 py-3"><span className="text-[10px] font-semibold">{flow[step]}</span><button onClick={next} className="flex items-center gap-1 text-[10px] font-bold text-forest">Next <ArrowRight size={12} /></button></div>
+    </div>
+  )
+}
+
+function TcpIpVisualization() {
+  const [step, setStep] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const senderSteps = [
+    { layer: 'Application', protocol: 'HTTP', payload: 'GET /index.html', result: 'Your browser writes the request.' },
+    { layer: 'Transport', protocol: 'TCP', payload: 'Segment 7', result: 'TCP adds ports, sequence numbers, and reliability information.' },
+    { layer: 'Internet', protocol: 'IP', payload: 'Packet', result: 'IP adds source and destination addresses for routing.' },
+    { layer: 'Network access', protocol: 'Ethernet', payload: 'Frame', result: 'The local link sends the frame to the next device.' },
+  ]
+  const next = () => setStep((current) => (current + 1) % (senderSteps.length + 1))
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => {
+      setStep((current) => (current + 1) % (senderSteps.length + 1))
+    }, 1600)
+    return () => window.clearInterval(timer)
+  }, [playing, senderSteps.length])
+
+  const active = step < senderSteps.length ? senderSteps[step] : null
+
+  return (
+    <div className="p-5 md:p-7">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold">A web request through the TCP/IP stack</p>
+          <p className="mt-1 text-[10px] text-muted">Move down at the sender, then remove headers at the server.</p>
+        </div>
+        <div className="flex gap-2">
+          <button className="icon-button !h-8 !w-8" onClick={() => { setStep(0); setPlaying(false) }} aria-label="Reset TCP/IP visualization"><RotateCcw size={14} /></button>
+          <button className="flex h-8 items-center gap-1.5 rounded-lg bg-forest px-3 text-[10px] font-bold text-white" onClick={() => setPlaying((current) => !current)}>
+            {playing ? <Pause size={13} /> : <Play size={13} />}
+            {playing ? 'Pause' : 'Play'}
+          </button>
+        </div>
+      </div>
+
+      <div className="visual-stage grid min-h-[250px] grid-cols-[68px_1fr_68px] items-stretch gap-3 p-4 sm:grid-cols-[82px_1fr_82px] sm:p-5">
+        <div className="flex flex-col items-center justify-between py-3">
+          <div className="flex flex-col items-center gap-2">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#cfe0d1] bg-surface text-[#4c7e59]"><Smartphone size={22} /></span>
+            <span className="text-[9px] font-bold">Sender</span>
+          </div>
+          <span className="text-[8px] text-muted">Encapsulate ↓</span>
+        </div>
+
+        <div className="flex flex-col justify-center gap-2">
+          {senderSteps.map((item, index) => (
+            <motion.button
+              type="button"
+              key={item.layer}
+              onClick={() => { setStep(index); setPlaying(false) }}
+              animate={{
+                scale: step === index ? 1.02 : 1,
+                borderColor: step === index ? '#85a98d' : '#dfe5dd',
+              }}
+              className="grid grid-cols-[1fr_auto] items-center rounded-xl border bg-surface px-3 py-2 text-left shadow-sm"
+            >
+              <span>
+                <span className="block text-[9px] font-bold">{item.layer}</span>
+                <span className="mt-0.5 block text-[8px] text-muted">{item.protocol}</span>
+              </span>
+              <AnimatePresence mode="wait">
+                {step >= index && (
+                  <motion.span
+                    key={`${index}-${step}`}
+                    initial={{ opacity: 0, x: -5 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="rounded-md bg-[#eef5ef] px-2 py-1 text-[8px] font-bold text-[#4c7657]"
+                  >
+                    {item.payload}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </motion.button>
+          ))}
+        </div>
+
+        <div className="flex flex-col items-center justify-between py-3">
+          <div className="flex flex-col items-center gap-2">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d9d3e7] bg-surface text-[#75689e]"><Server size={22} /></span>
+            <span className="text-[9px] font-bold">Receiver</span>
+          </div>
+          <span className="text-[8px] text-muted">Decapsulate ↑</span>
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-surface px-3.5 py-3">
+        <div>
+          <p className="text-[9px] font-bold uppercase tracking-[.12em] text-muted">{active ? active.layer : 'Reception complete'}</p>
+          <p className="mt-1 text-[10px] font-semibold leading-relaxed">
+            {active ? active.result : 'The server has removed all wrappers and can now process the HTTP request.'}
+          </p>
+        </div>
+        <button onClick={next} className="mt-1 flex shrink-0 items-center gap-1 text-[10px] font-bold text-forest">Next <ArrowRight size={12} /></button>
+      </div>
+    </div>
+  )
+}
+
+function SpfxVisualization() {
+  const [step, setStep] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const stages = [
+    { label: 'SharePoint host', detail: 'Supplies the page, theme, current user, and site context.' },
+    { label: 'SPFx web part', detail: 'Renders custom UI and handles user interactions.' },
+    { label: 'SharePoint data', detail: 'Reads or updates lists and supported Microsoft 365 services.' },
+  ]
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => setStep((current) => (current + 1) % stages.length), 1800)
+    return () => window.clearInterval(timer)
+  }, [playing, stages.length])
+
+  return (
+    <div className="p-5 md:p-7">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold">A custom web part inside SharePoint</p>
+          <p className="mt-1 text-[10px] text-muted">Follow the data and UI from the host to the component.</p>
+        </div>
+        <div className="flex gap-2">
+          <button className="icon-button !h-8 !w-8" onClick={() => { setStep(0); setPlaying(false) }} aria-label="Reset SPFx visualization"><RotateCcw size={14} /></button>
+          <button className="flex h-8 items-center gap-1.5 rounded-lg bg-forest px-3 text-[10px] font-bold text-white" onClick={() => setPlaying((current) => !current)}>
+            {playing ? <Pause size={13} /> : <Play size={13} />}
+            {playing ? 'Pause' : 'Play'}
+          </button>
+        </div>
+      </div>
+
+      <div className="visual-stage grid min-h-[220px] grid-cols-3 items-center gap-3 px-3 py-5">
+        {stages.map((stage, index) => (
+          <motion.button
+            type="button"
+            key={stage.label}
+            onClick={() => { setStep(index); setPlaying(false) }}
+            animate={{ y: step === index ? [0, -5, 0] : 0, scale: step === index ? [1, 1.04, 1] : 1 }}
+            transition={{ duration: 1, repeat: playing && step === index ? Infinity : 0 }}
+            className={`relative z-10 min-h-[112px] rounded-2xl border p-3 text-center ${
+              step === index ? 'border-[#aaa1cb] bg-[#eeebf8] dark:bg-[#28243a]' : 'border-line bg-surface'
+            }`}
+          >
+            <span className={`mx-auto flex h-10 w-10 items-center justify-center rounded-xl text-[10px] font-extrabold ${
+              index === 0 ? 'bg-[#edf5ee] text-[#4c7657]' : index === 1 ? 'bg-[#eeebf8] text-[#675c9e]' : 'bg-[#fff1e9] text-[#a66f52]'
+            }`}>
+              {index === 0 ? 'SP' : index === 1 ? 'Fx' : '365'}
+            </span>
+            <span className="mt-2 block text-[9px] font-bold">{stage.label}</span>
+          </motion.button>
+        ))}
+      </div>
+
+      <div className="mt-3 rounded-xl bg-surface px-3.5 py-3">
+        <p className="text-[9px] font-bold uppercase tracking-[.12em] text-muted">{stages[step].label}</p>
+        <p className="mt-1 text-[10px] font-semibold leading-relaxed">{stages[step].detail}</p>
+      </div>
     </div>
   )
 }
@@ -773,16 +1093,21 @@ function PcfVisualization() {
 function GenericVisualization({ topic }: { topic: LearningTopic }) {
   const [activeStep, setActiveStep] = useState(0)
   const [playing, setPlaying] = useState(false)
+  const stages = topic.animation?.phases?.length ? topic.animation.phases : topic.steps
+  const nodes = topic.animation?.nodes?.length ? topic.animation.nodes : topic.steps.map((step, index) => ({
+    label: `Step ${index + 1}`,
+    detail: step,
+  }))
 
   useEffect(() => {
     if (!playing) return
     const timer = window.setInterval(() => {
-      setActiveStep((current) => (current + 1) % topic.steps.length)
+      setActiveStep((current) => (current + 1) % stages.length)
     }, 2200)
     return () => window.clearInterval(timer)
-  }, [playing, topic.steps.length])
+  }, [playing, stages.length])
 
-  const nextStep = () => setActiveStep((current) => (current + 1) % topic.steps.length)
+  const nextStep = () => setActiveStep((current) => (current + 1) % stages.length)
 
   return (
     <div className="p-5 md:p-7">
@@ -823,10 +1148,10 @@ function GenericVisualization({ topic }: { topic: LearningTopic }) {
         </motion.div>
 
         <div className="mt-5 grid gap-2 sm:grid-cols-2">
-          {topic.steps.map((step, index) => (
+          {nodes.map((node, index) => (
             <button
               type="button"
-              key={step}
+              key={`${node.label}-${index}`}
               onClick={() => { setActiveStep(index); setPlaying(false) }}
               className={`relative min-h-[74px] rounded-xl border p-3 text-left transition ${
                 activeStep === index
@@ -839,7 +1164,8 @@ function GenericVisualization({ topic }: { topic: LearningTopic }) {
               }`}>
                 {index + 1}
               </span>
-              <span className="block text-[9px] font-semibold leading-relaxed">{step}</span>
+              <span className="block text-[9px] font-bold leading-relaxed">{node.label}</span>
+              {node.detail && <span className="mt-1 block text-[8px] leading-relaxed text-muted">{node.detail}</span>}
             </button>
           ))}
         </div>
@@ -848,7 +1174,7 @@ function GenericVisualization({ topic }: { topic: LearningTopic }) {
       <div className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-surface px-3.5 py-3">
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[.12em] text-muted">Current stage</p>
-          <p className="mt-1 text-[10px] font-semibold leading-relaxed">{topic.steps[activeStep]}</p>
+          <p className="mt-1 text-[10px] font-semibold leading-relaxed">{stages[activeStep]}</p>
           {topic.examples.length > 0 && (
             <p className="mt-2 text-[9px] leading-relaxed text-muted">{topic.examples[activeStep % topic.examples.length]}</p>
           )}
@@ -868,6 +1194,8 @@ function GenericVisualization({ topic }: { topic: LearningTopic }) {
 export function Visualization({ topic }: { topic: LearningTopic }) {
   switch (topic.visualization) {
     case 'http': return <HttpVisualization />
+    case 'tcpip': return <TcpIpVisualization />
+    case 'spfx': return <SpfxVisualization />
     case 'neural': return <NeuralVisualization />
     case 'binary': return <BinaryVisualization />
     case 'solar': return <SolarVisualization />
