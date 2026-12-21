@@ -1,7 +1,259 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowDown, ArrowRight, Pause, Play, RotateCcw, Server, Smartphone } from 'lucide-react'
-import type { Difficulty, LearningTopic } from '../types/learning'
+import { ArrowDown, ArrowRight, Box, Brain, Home, Lightbulb, Mail, MapPin, Package, Pause, Play, RotateCcw, Server, Smartphone, UserRound, School, Building2, Route, Monitor, Eye } from 'lucide-react'
+import type { Difficulty, LearningTopic, NarrativeScene } from '../types/learning'
+
+function splitContentIntoBeats(content: string) {
+  const sentences = content
+    .match(/[^.!?]+[.!?]+|[^.!?]+$/g)
+    ?.map((beat) => beat.trim())
+    .filter(Boolean) ?? [content]
+
+  const beats = sentences.flatMap((sentence) => {
+    if (sentence.length < 45) return [sentence]
+
+    const clauses = sentence
+      .split(/(?<=[;:,])\s+|\s+(?=(?:and|but|so|then|while|because)\b)/i)
+      .map((clause) => clause.trim())
+      .filter(Boolean)
+
+    if (clauses.length > 1) return clauses
+    return [sentence]
+  })
+
+  return beats.length ? beats : [content]
+}
+
+function inferNarrativeScene(caption: string, index: number): NarrativeScene {
+  const text = caption.toLowerCase()
+  const character = /\b(teacher|instructor)\b/.test(text)
+    ? 'teacher'
+    : /\b(student|learner|child|pupil)\b/.test(text)
+      ? 'student'
+      : /\b(customer|buyer|shopper)\b/.test(text)
+        ? 'customer'
+        : /\b(worker|developer|engineer|maker)\b/.test(text)
+          ? 'worker'
+          : /\b(person|people|human|she|he|they|user|friend|family|man|woman)\b/.test(text)
+            ? 'person'
+            : 'none'
+
+  const setting = /\b(school|classroom)\b/.test(text)
+    ? 'school'
+    : /\b(office|workplace|work)\b/.test(text)
+      ? 'office'
+      : /\b(home|house|kitchen)\b/.test(text)
+        ? 'home'
+        : /\b(street|road|city|shop)\b/.test(text)
+          ? 'street'
+          : /\b(network|server|computer|digital|system)\b/.test(text)
+            ? 'network'
+            : 'generic'
+
+  const prop = /\b(package|parcel|box)\b/.test(text)
+    ? 'box'
+    : /\b(letter|message|email|document)\b/.test(text)
+      ? 'letter'
+      : /\b(phone|screen|device)\b/.test(text)
+        ? 'phone'
+      : /\b(map|route|direction)\b/.test(text)
+        ? 'map'
+        : /\b(data|database|packet|record)\b/.test(text)
+          ? 'data'
+          : /\b(idea|insight|realize|understand)\b/.test(text)
+            ? 'lightbulb'
+            : 'none'
+
+  const action = /\b(compare|difference|versus)\b/.test(text)
+    ? 'compare'
+    : /\b(open|receive|arrive|gets|find)\b/.test(text)
+      ? 'receive'
+      : /\b(send|route|deliver|move|carry)\b/.test(text)
+        ? 'send'
+        : /\b(look|sees?|watch|notice)\b/.test(text)
+          ? 'look'
+          : /\b(thinks?|wonders?|realizes?|understands?)\b/.test(text)
+            ? 'think'
+            : /\b(stands?|walk|goes?|enters?)\b/.test(text)
+              ? 'walk'
+              : 'point'
+
+  return {
+    caption,
+    character,
+    setting,
+    prop,
+    action,
+    camera: index === 0 ? 'wide' : index === 1 ? 'follow' : 'close',
+  }
+}
+
+function SettingIcon({ setting }: { setting?: NarrativeScene['setting'] }) {
+  if (setting === 'school') return <School size={17} />
+  if (setting === 'office') return <Building2 size={17} />
+  if (setting === 'home') return <Home size={17} />
+  if (setting === 'street') return <Route size={17} />
+  if (setting === 'network') return <Server size={17} />
+  if (setting === 'studio') return <Eye size={17} />
+  return <MapPin size={17} />
+}
+
+function PropIcon({ prop }: { prop?: NarrativeScene['prop'] }) {
+  if (prop === 'box') return <Box size={17} />
+  if (prop === 'letter') return <Mail size={17} />
+  if (prop === 'phone') return <Smartphone size={17} />
+  if (prop === 'map') return <Route size={17} />
+  if (prop === 'data') return <Monitor size={17} />
+  if (prop === 'lightbulb') return <Lightbulb size={17} />
+  return <Package size={17} />
+}
+
+export function TextFlowMotion({
+  content,
+  title,
+  accent = 'lavender',
+  scenes,
+}: {
+  content: string
+  title: string
+  accent?: 'lavender' | 'peach'
+  scenes?: NarrativeScene[]
+}) {
+  const beats = splitContentIntoBeats(content)
+  const resolvedScenes = beats.map((beat, index) => scenes?.[index]?.caption
+    ? { ...inferNarrativeScene(beat, index), ...scenes[index], caption: scenes[index].caption }
+    : inferNarrativeScene(beat, index))
+  const [activeBeat, setActiveBeat] = useState(0)
+  const [playing, setPlaying] = useState(true)
+
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setInterval(() => {
+      setActiveBeat((current) => (current + 1) % beats.length)
+    }, 3200)
+    return () => window.clearInterval(timer)
+  }, [playing, beats.length])
+
+  const accentClasses = accent === 'peach'
+    ? 'border-[#e7c1a9] bg-[#fff7f1] text-[#9b6545] dark:bg-[#33251f] dark:text-[#e6b693]'
+    : 'border-[#cbc7e5] bg-[#f5f3ff] text-[#675e9c] dark:bg-[#29283b] dark:text-[#beb7df]'
+
+  return (
+    <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-paper/60">
+      <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <div>
+          <p className="text-[10px] font-bold text-forest">{title}</p>
+          <p className="mt-0.5 text-[9px] text-muted">Narrated scene</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => { setActiveBeat(0); setPlaying(false) }}
+            className="icon-button !h-8 !w-8"
+            aria-label={`Restart ${title}`}
+          >
+            <RotateCcw size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setPlaying((current) => !current)}
+            className="icon-button !h-8 !w-8"
+            aria-label={playing ? `Pause ${title}` : `Play ${title}`}
+          >
+            {playing ? <Pause size={13} /> : <Play size={13} />}
+          </button>
+        </div>
+      </div>
+
+      <div className="px-4 py-4">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeBeat}
+            initial={{ opacity: 0, scale: 0.985 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 1.015 }}
+            transition={{ duration: 0.45 }}
+            className={`overflow-hidden rounded-xl border ${accentClasses}`}
+          >
+            {(() => {
+              const scene = resolvedScenes[activeBeat]
+              const hasCharacter = scene.character && scene.character !== 'none'
+              const hasProp = scene.prop && scene.prop !== 'none'
+              const cameraClass = scene.camera === 'close'
+                ? 'scale-[1.08]'
+                : scene.camera === 'wide'
+                  ? 'scale-[0.94]'
+                  : 'scale-100'
+
+              return (
+                <>
+                  <div className="relative h-[210px] overflow-hidden border-b border-current/10 bg-white/35 dark:bg-black/10">
+                    <motion.div
+                      animate={{
+                        x: scene.action === 'send' ? [0, 18, 0] : scene.action === 'walk' ? [-8, 18, -8] : 0,
+                        y: scene.action === 'think' ? [0, -5, 0] : scene.action === 'receive' ? [4, -2, 4] : 0,
+                      }}
+                      transition={{ duration: 2.4, repeat: playing ? Infinity : 0, ease: 'easeInOut' }}
+                      className={`absolute inset-x-0 bottom-0 flex h-full items-end justify-center gap-5 px-5 pb-5 transition-transform duration-700 ${cameraClass}`}
+                    >
+                      {hasCharacter ? (
+                        <motion.div
+                          animate={{ y: scene.action === 'open' ? [0, -4, 0] : 0 }}
+                          transition={{ duration: 1.6, repeat: playing ? Infinity : 0 }}
+                          className="relative flex flex-col items-center"
+                        >
+                          <div className="absolute -top-7 rounded-full border border-current/10 bg-white/75 px-2 py-1 text-[8px] font-bold shadow-sm dark:bg-surface">
+                            {scene.character}
+                          </div>
+                          <div className="flex h-16 w-16 items-center justify-center rounded-[22px] border border-current/15 bg-surface text-forest shadow-sm">
+                            <UserRound size={34} strokeWidth={1.7} />
+                          </div>
+                          <span className="mt-2 h-1.5 w-12 rounded-full bg-current opacity-15" />
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          animate={{ rotate: scene.action === 'think' ? [-3, 3, -3] : 0 }}
+                          transition={{ duration: 2, repeat: playing ? Infinity : 0 }}
+                          className="mb-6 flex h-20 w-20 items-center justify-center rounded-[28px] border border-current/15 bg-surface text-forest shadow-sm"
+                        >
+                          <Brain size={38} strokeWidth={1.6} />
+                        </motion.div>
+                      )}
+
+                      {hasProp && (
+                        <motion.div
+                          animate={{
+                            x: scene.action === 'send' ? [0, 34, 34] : scene.action === 'receive' ? [-20, 0, 0] : 0,
+                            y: scene.action === 'open' ? [0, -6, 0] : 0,
+                          }}
+                          transition={{ duration: 2.2, repeat: playing ? Infinity : 0, ease: 'easeInOut' }}
+                          className="mb-8 flex h-11 w-11 items-center justify-center rounded-2xl border border-current/15 bg-surface shadow-sm"
+                        >
+                          <PropIcon prop={scene.prop} />
+                        </motion.div>
+                      )}
+                    </motion.div>
+
+                    <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-current/10 bg-surface/90 px-2.5 py-1.5 text-[8px] font-bold shadow-sm">
+                      <SettingIcon setting={scene.setting} />
+                      {scene.setting}
+                    </div>
+                    <div className="absolute right-3 top-3 rounded-full border border-current/10 bg-surface/90 px-2.5 py-1.5 text-[8px] font-bold shadow-sm">
+                      {scene.camera} shot
+                    </div>
+                  </div>
+                  <div className="px-4 py-4">
+                    <p className="text-[12px] font-medium leading-[1.75]">{scene.caption}</p>
+                  </div>
+                </>
+              )
+            })()}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
+  )
+}
 
 function TokenizationConceptAnimation() {
   const [playing, setPlaying] = useState(true)
@@ -611,7 +863,7 @@ function GenericConceptAnimation({ topic, level }: { topic: LearningTopic; level
   const allStages = topic.animation?.phases?.length
     ? topic.animation.phases
     : topic.steps
-  const visibleStageCount = level === 'Beginner' ? Math.min(3, allStages.length) : level === 'Intermediate' ? Math.min(5, allStages.length) : allStages.length
+  const visibleStageCount = level === 'Beginner' ? Math.min(4, allStages.length) : level === 'Intermediate' ? Math.min(6, allStages.length) : allStages.length
   const stages = allStages.slice(0, Math.max(1, visibleStageCount))
 
   useEffect(() => {
@@ -1152,7 +1404,7 @@ function GenericVisualization({ topic, level }: { topic: LearningTopic; level: D
   const [activeStep, setActiveStep] = useState(0)
   const [playing, setPlaying] = useState(false)
   const allStages = topic.animation?.phases?.length ? topic.animation.phases : topic.steps
-  const visibleStageCount = level === 'Beginner' ? Math.min(3, allStages.length) : level === 'Intermediate' ? Math.min(5, allStages.length) : allStages.length
+  const visibleStageCount = level === 'Beginner' ? Math.min(4, allStages.length) : level === 'Intermediate' ? Math.min(6, allStages.length) : allStages.length
   const stages = allStages.slice(0, Math.max(1, visibleStageCount))
   const allNodes = topic.animation?.nodes?.length ? topic.animation.nodes : topic.steps.map((step, index) => ({
     label: `Step ${index + 1}`,

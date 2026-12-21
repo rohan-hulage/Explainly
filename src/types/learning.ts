@@ -25,6 +25,15 @@ export interface AnimationPlan {
   phases: string[]
 }
 
+export interface NarrativeScene {
+  caption: string
+  character?: 'person' | 'student' | 'teacher' | 'customer' | 'worker' | 'none'
+  setting?: 'home' | 'school' | 'office' | 'street' | 'studio' | 'network' | 'generic'
+  prop?: 'phone' | 'box' | 'letter' | 'computer' | 'map' | 'data' | 'lightbulb' | 'none'
+  action?: 'walk' | 'think' | 'look' | 'open' | 'send' | 'receive' | 'compare' | 'point' | 'wait'
+  camera?: 'wide' | 'close' | 'follow' | 'pan'
+}
+
 export interface LearningTopic {
   slug: string
   title: string
@@ -37,6 +46,8 @@ export interface LearningTopic {
   explanation: string
   analogy: string
   story?: string
+  storyScenes?: NarrativeScene[]
+  analogyScenes?: NarrativeScene[]
   steps: string[]
   examples: string[]
   takeaways: string[]

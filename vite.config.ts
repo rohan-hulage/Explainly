@@ -102,6 +102,18 @@ function normalizeGeneratedTopic(topic: Record<string, unknown>, slug: string, r
   const phases = Array.isArray(animation.phases)
     ? animation.phases.filter((phase): phase is string => typeof phase === 'string')
     : []
+  const normalizeScenes = (rawScenes: unknown) => Array.isArray(rawScenes)
+    ? rawScenes.filter((scene): scene is Record<string, unknown> => Boolean(scene) && typeof scene === 'object')
+        .map((scene) => ({
+          caption: typeof scene.caption === 'string' ? scene.caption : '',
+          character: typeof scene.character === 'string' ? scene.character : undefined,
+          setting: typeof scene.setting === 'string' ? scene.setting : undefined,
+          prop: typeof scene.prop === 'string' ? scene.prop : undefined,
+          action: typeof scene.action === 'string' ? scene.action : undefined,
+          camera: typeof scene.camera === 'string' ? scene.camera : undefined,
+        }))
+        .filter((scene) => scene.caption)
+    : []
 
   return {
     slug,
@@ -119,6 +131,8 @@ function normalizeGeneratedTopic(topic: Record<string, unknown>, slug: string, r
     learningIntent: ['overview', 'process', 'reason', 'compare', 'example'].includes(intent) ? intent : 'overview',
     analogy: typeof topic.analogy === 'string' ? topic.analogy : `Compare ${requestedTopic} with a familiar system, then notice how the smaller parts work together.`,
     story: typeof topic.story === 'string' ? topic.story : undefined,
+    storyScenes: normalizeScenes(topic.storyScenes),
+    analogyScenes: normalizeScenes(topic.analogyScenes),
     steps,
     examples: Array.isArray(topic.examples) && topic.examples.some((example) => typeof example === 'string')
       ? topic.examples.filter((example): example is string => typeof example === 'string')
@@ -199,9 +213,18 @@ For "example", begin with a concrete scenario and keep the explanation grounded 
 Provide 5-8 practical examples, varied across everyday situations, a classroom analogy, a workplace use,
 a surprising or edge case, and (at higher levels) a technical or real-world system. Do not reuse
 the same example family or give only four-step diagrams with three nodes.
+Write the story as 5-8 short chronological scene beats and the analogy as 5-8 short visual steps.
+Avoid reducing either section to a generic three-card process.
+Story and analogy must include cinematic scene plans named storyScenes and analogyScenes.
+Each scene needs caption, character (person, student, teacher, customer, worker, or none),
+setting (home, school, office, street, studio, network, or generic),
+prop (phone, box, letter, computer, map, data, lightbulb, or none),
+action (walk, think, look, open, send, receive, compare, point, or wait),
+and camera (wide, close, follow, or pan). If the text mentions a human, character must not be none.
+The scene caption must use the exact narrated event and must show the person or object being described.
 Return JSON only with: slug, title, category, description, readingTime, color,
 icon, visualization, explanation, intermediate, advanced, analogy, story, steps,
-examples, takeaways, quiz, related, and animation.
+examples, takeaways, quiz, related, storyScenes, analogyScenes, and animation.
 The slug must be "${slug}".
 Visualization must be one of: http, tcpip, neural, binary, solar, tokenization, pcf, spfx, generic.
 Animation kind must be one of: process, network, comparison, timeline, hierarchy, cycle, parts, cards.

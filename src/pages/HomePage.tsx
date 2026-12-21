@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowRight, ArrowUpRight, Atom, BookOpen, Brain, ChevronRight, Clock3, Command, Search, Sparkles, Wifi } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Atom, BookOpen, Brain, ChevronRight, Command, Search, Sparkles, Wifi } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopicCard } from '../components/TopicCard'
 import { categories, topics } from '../data/topics'
@@ -27,6 +27,15 @@ export function HomePage() {
   const navigate = useNavigate()
   const history = useLearningStore((state) => state.history)
   const filteredTopics = useMemo(() => selectedCategory === 'All' ? topics : topics.filter((topic) => topic.category === selectedCategory), [selectedCategory])
+  const recentTopics = useMemo(() => history.slice(0, 4).map((item) => topics.find((topic) => topic.slug === item.slug) ?? {
+    slug: item.slug,
+    title: item.title,
+    category: 'Explore',
+    description: 'Continue from the idea you were learning.',
+    readingTime: 5,
+    color: 'mint',
+    icon: 'sparkles',
+  }), [history])
 
   function search(event?: FormEvent) {
     event?.preventDefault()
@@ -122,20 +131,28 @@ export function HomePage() {
       </section>
 
       <section id="explore" className="page-container py-16 md:py-20">
-        {history.length > 0 && (
-          <div className="mb-12 rounded-[18px] border border-line bg-surface px-5 py-4">
-            <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-xs font-bold"><Clock3 size={14} className="text-forest" /> Pick up where you left off</div><button onClick={() => navigate('/library')} className="text-[11px] font-semibold text-forest">View all <ChevronRight size={13} className="inline" /></button></div>
-            <div className="flex flex-wrap gap-2">{history.slice(0, 4).map((item) => <button key={item.slug} onClick={() => navigate(`/learn/${item.slug}`)} className="rounded-full border border-line px-3 py-1.5 text-[11px] text-muted hover:text-forest">{item.title}</button>)}</div>
-          </div>
+        {history.length > 0 ? (
+          <>
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+              <div><p className="eyebrow mb-2">Pick up where you left off</p><h2 className="section-title text-[26px]">Continue your learning.</h2><p className="mt-2 text-[13px] text-muted">Return to an idea, or keep following your curiosity.</p></div>
+              <button onClick={() => navigate('/library')} className="flex items-center gap-1.5 text-xs font-bold text-forest">View your learning <ChevronRight size={14} /></button>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {recentTopics.map((topic, index) => <TopicCard topic={topic} index={index} key={topic.slug} />)}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+              <div><p className="eyebrow mb-2">A good place to start</p><h2 className="section-title text-[26px]">Curiosity looks good on you.</h2><p className="mt-2 text-[13px] text-muted">Pick a topic, or make up your own question.</p></div>
+              <button onClick={() => { setSelectedCategory('All'); document.getElementById('explore')?.scrollIntoView({ behavior: 'smooth' }) }} className="flex items-center gap-1.5 text-xs font-bold text-forest">Explore all ideas <ArrowRight size={14} /></button>
+            </div>
+            <div className="mb-6 flex gap-2 overflow-x-auto pb-2">
+              {['All', ...categories].map((category) => <button key={category} onClick={() => setSelectedCategory(category)} className={`shrink-0 rounded-full border px-3.5 py-2 text-[11px] font-semibold transition ${selectedCategory === category ? 'border-[#2f6d50] bg-[#2f6d50] text-white' : 'border-line bg-surface text-muted hover:border-[#bfd3c0] hover:text-forest'}`}>{category}</button>)}
+            </div>
+            {filteredTopics.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{filteredTopics.map((topic, index) => <TopicCard topic={topic} index={index} key={topic.slug} />)}</div> : <div className="card-surface rounded-2xl p-8 text-center"><p className="text-sm font-bold">More ideas are on the way.</p><p className="mt-2 text-xs text-muted">Try asking us about any topic using the search above.</p></div>}
+          </>
         )}
-        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-          <div><p className="eyebrow mb-2">A good place to start</p><h2 className="section-title text-[26px]">Curiosity looks good on you.</h2><p className="mt-2 text-[13px] text-muted">Pick a topic, or make up your own question.</p></div>
-          <button onClick={() => { setSelectedCategory('All'); document.getElementById('explore')?.scrollIntoView({ behavior: 'smooth' }) }} className="flex items-center gap-1.5 text-xs font-bold text-forest">Explore all ideas <ArrowRight size={14} /></button>
-        </div>
-        <div className="mb-6 flex gap-2 overflow-x-auto pb-2">
-          {['All', ...categories].map((category) => <button key={category} onClick={() => setSelectedCategory(category)} className={`shrink-0 rounded-full border px-3.5 py-2 text-[11px] font-semibold transition ${selectedCategory === category ? 'border-[#2f6d50] bg-[#2f6d50] text-white' : 'border-line bg-surface text-muted hover:border-[#bfd3c0] hover:text-forest'}`}>{category}</button>)}
-        </div>
-        {filteredTopics.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{filteredTopics.map((topic, index) => <TopicCard topic={topic} index={index} key={topic.slug} />)}</div> : <div className="card-surface rounded-2xl p-8 text-center"><p className="text-sm font-bold">More ideas are on the way.</p><p className="mt-2 text-xs text-muted">Try asking us about any topic using the search above.</p></div>}
       </section>
 
       <section className="page-container pb-20">

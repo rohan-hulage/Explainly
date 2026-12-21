@@ -18,6 +18,11 @@ transformation. Do not choose the same kind automatically for every topic.
 Act as a patient teacher. Explain the central idea through a concrete human story,
 then state only the details needed to understand it. Make the explanation accurate,
 beginner-friendly, and different in structure for every topic.
+Write the story and analogy as 5-8 short chronological or visual beats so they can
+flow naturally from beginning to end rather than appearing as a fixed three-node animation.
+Include storyScenes and analogyScenes. Each beat needs the exact caption and a visual direction
+for character, setting, prop, action, and camera. When the story mentions a person, the scene
+must visibly place that person; when it mentions an object or location, show it too.
 Use direct examples, avoid invented or uncertain claims, and distinguish a common
 analogy from a literal technical explanation.
 Generate this topic once; the application will validate and cache the result by slug.`

@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronDown, Copy, Lightbulb, L
 import { getLearningTopic } from '../services/ai/mockAI'
 import { useLearningStore } from '../store/useLearningStore'
 import type { Difficulty, ExplanationLength, LearningTopic } from '../types/learning'
-import { ConceptAnimation, Visualization } from '../components/Visualization'
+import { ConceptAnimation, TextFlowMotion } from '../components/Visualization'
 
 const difficulties: Difficulty[] = ['Beginner', 'Intermediate', 'Advanced']
 
@@ -152,23 +152,18 @@ export function LearnPage() {
             {topic.story && (
               <section className="card-surface rounded-[20px] p-5 md:p-7">
                 <div className="mb-4 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf1ff] text-[#6d76ad]"><Sparkles size={17} /></span><div><h2 className="text-[16px] font-bold">A story to make it stick</h2><p className="mt-0.5 text-[10px] text-muted">Follow one small situation</p></div></div>
-                <p className="lesson-copy">{topic.story}</p>
+                <TextFlowMotion content={topic.story} title="Follow the story from start to end" accent="lavender" scenes={topic.storyScenes} />
               </section>
             )}
 
             <section id="analogy" className="card-surface rounded-[20px] p-5 md:p-7">
               <div className="mb-4 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#fff2e8] text-[#b8784e]"><Lightbulb size={17} /></span><div><h2 className="text-[16px] font-bold">Picture it this way</h2><p className="mt-0.5 text-[10px] text-muted">A familiar idea, a fresh perspective</p></div></div>
-              <p className="lesson-copy">{topic.analogy}</p>
+              <TextFlowMotion content={topic.analogy} title="Compare the familiar idea to the concept" accent="peach" scenes={topic.analogyScenes} />
             </section>
 
             <section className="card-surface rounded-[20px] p-5 md:p-7">
               <div className="mb-5 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf1ff] text-[#6d76ad]"><span className="text-sm font-extrabold">↗</span></span><div><h2 className="text-[16px] font-bold">How it works</h2><p className="mt-0.5 text-[10px] text-muted">One step at a time</p></div></div>
               <div className="space-y-0">{topic.steps.map((step, index) => <div key={step} className="flex gap-3"><div className="flex flex-col items-center"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#cfe0d1] bg-[#f0f7f0] text-[10px] font-bold text-forest">{index + 1}</span>{index < topic.steps.length - 1 && <span className="my-1 min-h-5 w-px flex-1 bg-line" />}</div><p className="pb-5 pt-1 text-[12px] leading-relaxed text-muted">{step}</p></div>)}</div>
-            </section>
-
-            <section className="card-surface overflow-hidden rounded-[20px]">
-              <div className="flex items-center justify-between border-b border-line px-5 py-4 md:px-7"><div><p className="eyebrow mb-1">See the idea in motion</p><h2 className="text-[16px] font-bold">Interactive visual</h2></div><span className="rounded-full border border-line px-2.5 py-1 text-[9px] font-semibold text-muted">Try it yourself</span></div>
-              <Visualization topic={topic} level={difficulty} />
             </section>
 
             <section className="card-surface rounded-[20px] p-5 md:p-7">
