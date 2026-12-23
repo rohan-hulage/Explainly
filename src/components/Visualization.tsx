@@ -1,31 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowDown, ArrowRight, Box, Brain, Home, Lightbulb, Mail, MapPin, Package, Pause, Play, RotateCcw, Server, Smartphone, UserRound, School, Building2, Route, Monitor, Eye } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { ArrowDown, ArrowRight, Atom, Bell, Binary, BookOpen, Box, Building2, Calculator, Car, Cat, CircleGauge, Cloud, Coins, Cpu, Database, Dna, Droplets, Eye, Factory, FlaskConical, Gauge, Globe2, GraduationCap, HeartPulse, Home, KeyRound, Landmark, Leaf, Mail, Mailbox, MapPin, Microscope, Monitor, Moon, Pause, PieChart, Plane, Play, RotateCcw, Route, School, Search, Server, Shield, ShoppingCart, Sigma, Smartphone, Sun, TrainFront, UserRound, Waves, Wifi, Zap } from 'lucide-react'
 import type { Difficulty, LearningTopic, NarrativeScene } from '../types/learning'
+import AnimatedContent from './AnimatedContent'
+import SplitText from './SplitText'
+import TextType from './TextType'
 
 function splitContentIntoBeats(content: string) {
-  const sentences = content
-    .match(/[^.!?]+[.!?]+|[^.!?]+$/g)
-    ?.map((beat) => beat.trim())
-    .filter(Boolean) ?? [content]
-
-  const beats = sentences.flatMap((sentence) => {
-    if (sentence.length < 45) return [sentence]
-
-    const clauses = sentence
-      .split(/(?<=[;:,])\s+|\s+(?=(?:and|but|so|then|while|because)\b)/i)
-      .map((clause) => clause.trim())
-      .filter(Boolean)
-
-    if (clauses.length > 1) return clauses
-    return [sentence]
-  })
-
-  return beats.length ? beats : [content]
+  const sentences = content.split(/(?<=[.!?])\s+/).map((beat) => beat.trim()).filter(Boolean)
+  return sentences.length ? sentences : [content]
 }
 
-function inferNarrativeScene(caption: string, index: number): NarrativeScene {
+function inferNarrativeScene(caption: string, index: number, topicTitle = ''): NarrativeScene {
   const text = caption.toLowerCase()
+  const context = `${topicTitle} ${caption}`.toLowerCase()
   const character = /\b(teacher|instructor)\b/.test(text)
     ? 'teacher'
     : /\b(student|learner|child|pupil)\b/.test(text)
@@ -60,9 +48,7 @@ function inferNarrativeScene(caption: string, index: number): NarrativeScene {
         ? 'map'
         : /\b(data|database|packet|record)\b/.test(text)
           ? 'data'
-          : /\b(idea|insight|realize|understand)\b/.test(text)
-            ? 'lightbulb'
-            : 'none'
+          : 'none'
 
   const action = /\b(compare|difference|versus)\b/.test(text)
     ? 'compare'
@@ -78,6 +64,48 @@ function inferNarrativeScene(caption: string, index: number): NarrativeScene {
               ? 'walk'
               : 'point'
 
+  const objects: string[] = []
+  if (/\b(quantum|atom|electron|proton|neutron|wave|particle)\b/.test(context)) objects.push('quantum atom')
+  if (/\b(quantum|electron|wave|probability)\b/.test(context) && !objects.includes('wave')) objects.push('probability wave')
+  if (/\b(gravity|orbit|planet|solar|sun|moon)\b/.test(context)) objects.push('sun', 'planet', 'orbit')
+  if (/\b(aircraft|airplane|plane|jet|engine|turbine)\b/.test(context)) objects.push('aircraft', 'engine fan', 'turbine', 'fuel')
+  if (/\b(binary search|sorted|search|array|list)\b/.test(context)) objects.push('sorted list', 'binary search', 'comparison')
+  if (/\b(fraction|divide|division|ratio|percentage)\b/.test(context)) objects.push('fraction', 'number line', 'division')
+  if (/\b(photosynthesis|plant|leaf|chlorophyll)\b/.test(context)) objects.push('sunlight', 'plant', 'leaf', 'water', 'oxygen')
+  if (/\b(cell|biology|dna|gene|chromosome)\b/.test(context)) objects.push('cell', 'dna', 'gene')
+  if (/\b(chemistry|molecule|chemical|reaction|atom)\b/.test(context)) objects.push('molecule', 'chemical', 'reaction')
+  if (/\b(history|historical|civilization|empire|war)\b/.test(context)) objects.push('timeline', 'historical map', 'artifact')
+  if (/\b(economics|finance|market|money|investment|revenue)\b/.test(context)) objects.push('market', 'money', 'chart')
+  if (/\b(psychology|memory|behavior|brain|emotion)\b/.test(context)) objects.push('person', 'memory', 'emotion')
+  if (/\b(pressure|force|motion|velocity|acceleration)\b/.test(context)) objects.push('force', 'object', 'motion arrow')
+  if (/\b(calculus|derivative|integral|equation|function)\b/.test(context)) objects.push('equation', 'graph', 'derivative')
+  if (/\b(server|website|internet|network|dns|router)\b/.test(context)) objects.push('server')
+  if (/\b(phone|device|screen|browser)\b/.test(context)) objects.push('phone')
+  if (/\b(packet|data|database|record)\b/.test(context)) objects.push('data')
+  if (/\b(mail|letter|message|email)\b/.test(text)) objects.push('mail')
+  if (/\b(map|route|road|navigation)\b/.test(text)) objects.push('map')
+  if (/\b(package|parcel|box)\b/.test(text)) objects.push('package')
+  if (/\b(school|classroom|student|teacher)\b/.test(text)) objects.push('school')
+  if (/\b(shop|store|customer|buy|purchase)\b/.test(text)) objects.push('shopping')
+  if (/\b(money|coin|bank|price)\b/.test(text)) objects.push('money')
+  if (/\b(health|medical|patient|heart)\b/.test(text)) objects.push('health')
+  if (/\b(car|vehicle|drive)\b/.test(text)) objects.push('car')
+  if (/\b(plane|flight|airport)\b/.test(text)) objects.push('plane')
+  if (/\b(train|rail)\b/.test(text)) objects.push('train')
+  if (/\b(factory|machine|industry)\b/.test(text)) objects.push('factory')
+  if (/\b(plant|leaf|earth|nature)\b/.test(text)) objects.push('nature')
+  if (/\b(sun|star|planet|orbit|space|solar system)\b/.test(context)) objects.push('solar')
+  if (/\b(cat|dog|animal)\b/.test(text)) objects.push('cat')
+  if (/\b(code|model|algorithm|learning|machine learning|neural)\b/.test(context)) objects.push('computer')
+  if (!objects.length) {
+    const words = context
+      .replace(/[^a-z0-9\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((word) => word.length > 3)
+      .filter((word) => !['beginner', 'intermediate', 'advanced', 'explanation', 'concept', 'topic', 'scene', 'picture', 'simple'].includes(word))
+    objects.push(...[...new Set(words)].slice(0, 6).map((word) => word))
+  }
+
   return {
     caption,
     character,
@@ -85,6 +113,9 @@ function inferNarrativeScene(caption: string, index: number): NarrativeScene {
     prop,
     action,
     camera: index === 0 ? 'wide' : index === 1 ? 'follow' : 'close',
+    visual: caption,
+    objects: [...new Set(objects)],
+    palette: index % 3 === 0 ? ['#edf5ee', '#397150', '#dcecdf'] : index % 3 === 1 ? ['#f5f3ff', '#675e9c', '#dedaf2'] : ['#fff3e9', '#a66f52', '#eed7c7'],
   }
 }
 
@@ -104,8 +135,72 @@ function PropIcon({ prop }: { prop?: NarrativeScene['prop'] }) {
   if (prop === 'phone') return <Smartphone size={17} />
   if (prop === 'map') return <Route size={17} />
   if (prop === 'data') return <Monitor size={17} />
-  if (prop === 'lightbulb') return <Lightbulb size={17} />
-  return <Package size={17} />
+  if (prop === 'lightbulb') return <Atom size={17} />
+  return null
+}
+
+function SceneObjectIcon({ name, size = 34 }: { name: string; size?: number }) {
+  const text = name.toLowerCase()
+  if (/\b(atom|quantum|electron|proton|neutron|particle)\b/.test(text)) return <Atom size={size} />
+  if (/\b(wave|probability|frequency)\b/.test(text)) return <Waves size={size} />
+  if (/\b(binary|comparison|sorted|search|array|list)\b/.test(text)) return <Binary size={size} />
+  if (/\b(fraction|divide|division|ratio|percentage)\b/.test(text)) return <PieChart size={size} />
+  if (/\b(equation|derivative|integral|calculus|function|graph)\b/.test(text)) return <Sigma size={size} />
+  if (/\b(calculator|number line|number)\b/.test(text)) return <Calculator size={size} />
+  if (/\b(molecule|chemical|reaction|chemistry)\b/.test(text)) return <FlaskConical size={size} />
+  if (/\b(dna|gene|chromosome|cell|biology)\b/.test(text)) return <Dna size={size} />
+  if (/\b(microscope|experiment|laboratory)\b/.test(text)) return <Microscope size={size} />
+  if (/\b(engine|turbine|fuel|fan)\b/.test(text)) return <Gauge size={size} />
+  if (/\b(aircraft|airplane|plane|jet)\b/.test(text)) return <Plane size={size} />
+  if (/\b(force|motion|velocity|acceleration|pressure)\b/.test(text)) return <Zap size={size} />
+  if (/\b(timeline|historical|history|civilization|empire|artifact)\b/.test(text)) return <Landmark size={size} />
+  if (/\b(chart|market|economics|finance|investment|revenue)\b/.test(text)) return <CircleGauge size={size} />
+  if (/\b(psychology|memory|emotion|behavior)\b/.test(text)) return <UserRound size={size} />
+  if (/\b(sunlight|oxygen|water|chlorophyll|photosynthesis)\b/.test(text)) return /\b(water)\b/.test(text) ? <Droplets size={size} /> : /\b(oxygen)\b/.test(text) ? <Cloud size={size} /> : <Sun size={size} />
+  if (/\b(server|network|router|dns)\b/.test(text)) return <Server size={size} />
+  if (/\b(phone|device|screen|browser)\b/.test(text)) return <Smartphone size={size} />
+  if (/\b(database|data|packet|record)\b/.test(text)) return <Database size={size} />
+  if (/\b(mail|letter|message|email)\b/.test(text)) return <Mailbox size={size} />
+  if (/\b(map|route|road|navigation)\b/.test(text)) return <Route size={size} />
+  if (/\b(package|parcel|box)\b/.test(text))   return (
+    <span
+      className="flex items-center justify-center rounded-[14px] border border-current/20 bg-surface text-[8px] font-bold uppercase"
+      style={{ width: size + 18, height: size + 18 }}
+    >
+      {text.replace(/[^a-z0-9]/gi, '').slice(0, 5).toUpperCase()}
+    </span>
+  )
+  if (/\b(school|classroom|student)\b/.test(text)) return <GraduationCap size={size} />
+  if (/\b(shop|store|customer|shopping)\b/.test(text)) return <ShoppingCart size={size} />
+  if (/\b(money|coin|bank|price)\b/.test(text)) return <Coins size={size} />
+  if (/\b(health|medical|patient|heart)\b/.test(text)) return <HeartPulse size={size} />
+  if (/\b(car|vehicle|drive)\b/.test(text)) return <Car size={size} />
+  if (/\b(plane|flight|airport)\b/.test(text)) return <Plane size={size} />
+  if (/\b(train|rail)\b/.test(text)) return <TrainFront size={size} />
+  if (/\b(factory|machine|industry)\b/.test(text)) return <Factory size={size} />
+  if (/\b(plant|leaf|nature|earth)\b/.test(text)) return <Leaf size={size} />
+  if (/\b(sun|star)\b/.test(text)) return <Sun size={size} />
+  if (/\b(moon|night)\b/.test(text)) return <Moon size={size} />
+  if (/\b(planet|orbit|space|solar)\b/.test(text)) return <Globe2 size={size} />
+  if (/\b(cat|dog|animal)\b/.test(text)) return <Cat size={size} />
+  if (/\b(code|model|algorithm|computer|learning)\b/.test(text)) return <Cpu size={size} />
+  if (/\b(cloud)\b/.test(text)) return <Cloud size={size} />
+  if (/\b(wifi|internet)\b/.test(text)) return <Wifi size={size} />
+  if (/\b(security|shield|password|key)\b/.test(text)) return /\b(key)\b/.test(text) ? <KeyRound size={size} /> : <Shield size={size} />
+  if (/\b(search|find)\b/.test(text)) return <Search size={size} />
+  if (/\b(government|landmark|bank)\b/.test(text)) return <Landmark size={size} />
+  if (/\b(bell|alert|notification)\b/.test(text)) return <Bell size={size} />
+  if (/\b(brain|insight|think)\b/.test(text)) return <Atom size={size} />
+  if (/\b(book|reading|text)\b/.test(text)) return <BookOpen size={size} />
+  if (/\b(rule|system|process|flow)\b/.test(text)) return <CircleGauge size={size} />
+  return (
+    <span
+      className="flex items-center justify-center rounded-full border border-current/20 bg-surface px-2 text-center text-[8px] font-bold uppercase"
+      style={{ width: size + 18, height: size + 18 }}
+    >
+      {text.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase()}
+    </span>
+  )
 }
 
 export function TextFlowMotion({
@@ -113,26 +208,44 @@ export function TextFlowMotion({
   title,
   accent = 'lavender',
   scenes,
+  mode = 'explanation',
+  topicTitle = '',
+  level = 'Beginner',
 }: {
   content: string
   title: string
   accent?: 'lavender' | 'peach'
   scenes?: NarrativeScene[]
+  mode?: 'explanation' | 'story'
+  topicTitle?: string
+  level?: Difficulty
 }) {
-  const beats = splitContentIntoBeats(content)
-  const resolvedScenes = beats.map((beat, index) => scenes?.[index]?.caption
-    ? { ...inferNarrativeScene(beat, index), ...scenes[index], caption: scenes[index].caption }
-    : inferNarrativeScene(beat, index))
-  const [activeBeat, setActiveBeat] = useState(0)
+  // Supplied scenes are a complete plan, so play exactly those. Only split the text when there are none.
+  const plannedScenes = scenes?.filter((scene) => scene.caption) ?? []
+  const baseScenes: NarrativeScene[] = plannedScenes.length
+    ? plannedScenes.map((scene, index) => ({ ...inferNarrativeScene(scene.caption, index, topicTitle), ...scene }))
+    : splitContentIntoBeats(content).map((beat, index) => inferNarrativeScene(beat, index, topicTitle))
+  const resolvedScenes = baseScenes.map((scene, index) => ({
+    ...scene,
+    camera: level === 'Advanced' ? 'close' : level === 'Intermediate' ? 'follow' : index === 0 ? 'wide' : 'pan',
+  }))
+  const [requestedBeat, setActiveBeat] = useState(0)
   const [playing, setPlaying] = useState(true)
+  const lastBeat = resolvedScenes.length - 1
+  // The scene list can shrink while mounted, for example when switching to the short explanation.
+  const activeBeat = Math.min(requestedBeat, lastBeat)
+  const minimumDuration = level === 'Advanced' ? 2200 : level === 'Intermediate' ? 2700 : 3400
+  // Leave enough time for longer captions to type out and be read.
+  const sceneDuration = Math.max(minimumDuration, 800 + resolvedScenes[activeBeat].caption.length * 40)
 
   useEffect(() => {
     if (!playing) return
-    const timer = window.setInterval(() => {
-      setActiveBeat((current) => (current + 1) % beats.length)
-    }, 3200)
-    return () => window.clearInterval(timer)
-  }, [playing, beats.length])
+    const timer = window.setTimeout(() => {
+      if (activeBeat >= lastBeat) setPlaying(false)
+      else setActiveBeat(activeBeat + 1)
+    }, sceneDuration)
+    return () => window.clearTimeout(timer)
+  }, [playing, activeBeat, lastBeat, sceneDuration])
 
   const accentClasses = accent === 'peach'
     ? 'border-[#e7c1a9] bg-[#fff7f1] text-[#9b6545] dark:bg-[#33251f] dark:text-[#e6b693]'
@@ -142,13 +255,23 @@ export function TextFlowMotion({
     <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-paper/60">
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <div>
-          <p className="text-[10px] font-bold text-forest">{title}</p>
+          <SplitText
+            key={title}
+            text={title}
+            tag="p"
+            className="text-[10px] font-bold text-forest"
+            splitType="words"
+            effect="fade"
+            trigger="load"
+            delay={20}
+            duration={0.55}
+          />
           <p className="mt-0.5 text-[9px] text-muted">Narrated scene</p>
         </div>
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => { setActiveBeat(0); setPlaying(false) }}
+            onClick={() => { setActiveBeat(0); setPlaying(true) }}
             className="icon-button !h-8 !w-8"
             aria-label={`Restart ${title}`}
           >
@@ -156,7 +279,10 @@ export function TextFlowMotion({
           </button>
           <button
             type="button"
-            onClick={() => setPlaying((current) => !current)}
+            onClick={() => {
+              if (!playing && activeBeat >= lastBeat) setActiveBeat(0)
+              setPlaying((current) => !current)
+            }}
             className="icon-button !h-8 !w-8"
             aria-label={playing ? `Pause ${title}` : `Play ${title}`}
           >
@@ -179,6 +305,11 @@ export function TextFlowMotion({
               const scene = resolvedScenes[activeBeat]
               const hasCharacter = scene.character && scene.character !== 'none'
               const hasProp = scene.prop && scene.prop !== 'none'
+              const sceneObjects = scene.objects?.length ? scene.objects : [scene.visual ?? 'idea']
+              const primaryPalette = scene.palette?.length ? scene.palette : ['#edf5ee', '#397150', '#dcecdf']
+              const frameObjectCount = sceneObjects.length
+              const densitySize = frameObjectCount > 8 ? 24 : frameObjectCount > 5 ? 28 : frameObjectCount > 3 ? 32 : 34
+              const frameIconSize = level === 'Advanced' ? densitySize + 4 : level === 'Beginner' ? densitySize - 4 : densitySize
               const cameraClass = scene.camera === 'close'
                 ? 'scale-[1.08]'
                 : scene.camera === 'wide'
@@ -186,8 +317,24 @@ export function TextFlowMotion({
                   : 'scale-100'
 
               return (
-                <>
-                  <div className="relative h-[210px] overflow-hidden border-b border-current/10 bg-white/35 dark:bg-black/10">
+                <AnimatedContent
+                  key={`scene-${activeBeat}`}
+                  trigger="mount"
+                  direction="vertical"
+                  distance={26}
+                  duration={0.75}
+                  initialOpacity={0.15}
+                  blur={5}
+                  wipe={mode === 'story' ? 'right' : 'up'}
+                  delay={0.03}
+                >
+                  <>
+                  <div
+                    className="relative h-[210px] overflow-hidden border-b border-current/10 dark:bg-black/10"
+                    style={{
+                      background: `radial-gradient(circle at 20% 20%, ${primaryPalette[2]} 0 8%, transparent 32%), linear-gradient(145deg, ${primaryPalette[0]}, ${primaryPalette[2]})`,
+                    }}
+                  >
                     <motion.div
                       animate={{
                         x: scene.action === 'send' ? [0, 18, 0] : scene.action === 'walk' ? [-8, 18, -8] : 0,
@@ -196,28 +343,105 @@ export function TextFlowMotion({
                       transition={{ duration: 2.4, repeat: playing ? Infinity : 0, ease: 'easeInOut' }}
                       className={`absolute inset-x-0 bottom-0 flex h-full items-end justify-center gap-5 px-5 pb-5 transition-transform duration-700 ${cameraClass}`}
                     >
-                      {hasCharacter ? (
-                        <motion.div
-                          animate={{ y: scene.action === 'open' ? [0, -4, 0] : 0 }}
-                          transition={{ duration: 1.6, repeat: playing ? Infinity : 0 }}
-                          className="relative flex flex-col items-center"
-                        >
-                          <div className="absolute -top-7 rounded-full border border-current/10 bg-white/75 px-2 py-1 text-[8px] font-bold shadow-sm dark:bg-surface">
-                            {scene.character}
-                          </div>
-                          <div className="flex h-16 w-16 items-center justify-center rounded-[22px] border border-current/15 bg-surface text-forest shadow-sm">
-                            <UserRound size={34} strokeWidth={1.7} />
-                          </div>
-                          <span className="mt-2 h-1.5 w-12 rounded-full bg-current opacity-15" />
-                        </motion.div>
+                      {mode === 'explanation' ? (
+                        <div className="mb-5 flex w-full flex-wrap items-end justify-center gap-2.5 px-2 sm:gap-4">
+                          {sceneObjects.map((objectName, objectIndex) => (
+                            <div key={`${objectName}-${objectIndex}`} className="flex items-center gap-2 sm:gap-3">
+                              {objectIndex > 0 && (
+                                <motion.span
+                                  animate={{ x: [0, 7, 0], opacity: [0.35, 1, 0.35] }}
+                                  transition={{ duration: 1.8, repeat: playing ? Infinity : 0 }}
+                                  className="hidden text-sm font-bold text-forest sm:inline"
+                                >
+                                  →
+                                </motion.span>
+                              )}
+                              <motion.div
+                                animate={{
+                                  y: [0, objectIndex % 2 ? -5 : 5, 0],
+                                  scale: activeBeat % 2 === objectIndex % 2 ? [1, 1.06, 1] : 1,
+                                }}
+                                transition={{ duration: 2.1, repeat: playing ? Infinity : 0 }}
+                                className="relative flex flex-col items-center"
+                              >
+                                <span className="mb-1.5 max-w-[84px] truncate rounded-full border border-current/10 bg-surface/90 px-2 py-1 text-[7px] font-bold text-ink shadow-sm">
+                                  {objectName}
+                                </span>
+                                <div
+                                  className="flex items-center justify-center rounded-[18px] border border-current/15 bg-surface shadow-sm"
+                                  style={{ width: frameIconSize + 22, height: frameIconSize + 22, color: primaryPalette[1] }}
+                                >
+                                  <SceneObjectIcon name={objectName} size={frameIconSize} />
+                                </div>
+                              </motion.div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : hasCharacter ? (
+                        <div className="mb-5 flex max-w-full flex-wrap items-end justify-center gap-2 px-2 sm:gap-4">
+                          <motion.div
+                            animate={{ y: scene.action === 'open' ? [0, -4, 0] : scene.action === 'walk' ? [0, -3, 0] : 0 }}
+                            transition={{ duration: 1.6, repeat: playing ? Infinity : 0 }}
+                            className="relative flex flex-col items-center"
+                          >
+                            <div className="absolute -top-7 rounded-full border border-current/10 bg-white/75 px-2 py-1 text-[8px] font-bold shadow-sm dark:bg-surface">
+                              {scene.character}
+                            </div>
+                            <div
+                              className="flex h-14 w-14 items-center justify-center rounded-[20px] border border-current/15 bg-surface shadow-sm"
+                              style={{ color: primaryPalette[1] }}
+                            >
+                              <UserRound size={30} strokeWidth={1.7} />
+                            </div>
+                          </motion.div>
+                          {sceneObjects.map((objectName, objectIndex) => (
+                            <motion.div
+                              key={`${objectName}-${objectIndex}`}
+                              animate={{
+                                y: scene.action === 'send' ? [0, -5, 0] : [0, objectIndex % 2 ? -4 : 4, 0],
+                                rotate: scene.action === 'compare' ? (objectIndex % 2 ? [0, 4, 0] : [0, -4, 0]) : 0,
+                              }}
+                              transition={{ duration: 2.1 + objectIndex * 0.15, repeat: playing ? Infinity : 0 }}
+                              className="relative flex flex-col items-center"
+                            >
+                              <span className="mb-1.5 max-w-[74px] truncate rounded-full border border-current/10 bg-surface/90 px-2 py-1 text-[7px] font-bold text-ink shadow-sm">
+                                {objectName}
+                              </span>
+                              <div
+                                className="flex items-center justify-center rounded-[18px] border border-current/15 bg-surface shadow-sm"
+                                style={{ width: frameIconSize + 18, height: frameIconSize + 18, color: primaryPalette[1] }}
+                              >
+                                <SceneObjectIcon name={objectName} size={frameIconSize} />
+                              </div>
+                            </motion.div>
+                          ))}
+                        </div>
                       ) : (
-                        <motion.div
-                          animate={{ rotate: scene.action === 'think' ? [-3, 3, -3] : 0 }}
-                          transition={{ duration: 2, repeat: playing ? Infinity : 0 }}
-                          className="mb-6 flex h-20 w-20 items-center justify-center rounded-[28px] border border-current/15 bg-surface text-forest shadow-sm"
-                        >
-                          <Brain size={38} strokeWidth={1.6} />
-                        </motion.div>
+                        <div className="mb-5 flex items-end justify-center gap-3">
+                          {sceneObjects.map((objectName, objectIndex) => (
+                            <motion.div
+                              key={`${objectName}-${objectIndex}`}
+                              animate={{
+                                y: scene.action === 'send' ? [0, -5, 0] : scene.action === 'receive' ? [5, 0, 5] : [0, objectIndex % 2 ? -4 : 4, 0],
+                                rotate: scene.action === 'compare' ? (objectIndex % 2 ? [0, 4, 0] : [0, -4, 0]) : 0,
+                              }}
+                              transition={{ duration: 2.2 + objectIndex * 0.2, repeat: playing ? Infinity : 0, ease: 'easeInOut' }}
+                              className="relative flex flex-col items-center"
+                            >
+                              {sceneObjects.length > 1 && (
+                                <span className="mb-2 max-w-[68px] truncate rounded-full border border-current/10 bg-surface/90 px-2 py-1 text-[7px] font-bold text-ink shadow-sm">
+                                  {objectName}
+                                </span>
+                              )}
+                              <div
+                                className="flex h-16 w-16 items-center justify-center rounded-[22px] border border-current/15 bg-surface shadow-sm"
+                                style={{ color: primaryPalette[1] }}
+                              >
+                                <SceneObjectIcon name={objectName} />
+                              </div>
+                            </motion.div>
+                          ))}
+                        </div>
                       )}
 
                       {hasProp && (
@@ -234,18 +458,43 @@ export function TextFlowMotion({
                       )}
                     </motion.div>
 
-                    <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-current/10 bg-surface/90 px-2.5 py-1.5 text-[8px] font-bold shadow-sm">
-                      <SettingIcon setting={scene.setting} />
-                      {scene.setting}
-                    </div>
-                    <div className="absolute right-3 top-3 rounded-full border border-current/10 bg-surface/90 px-2.5 py-1.5 text-[8px] font-bold shadow-sm">
-                      {scene.camera} shot
-                    </div>
+                    {mode === 'story' ? (
+                      <>
+                        <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-current/10 bg-surface/90 px-2.5 py-1.5 text-[8px] font-bold shadow-sm">
+                          <SettingIcon setting={scene.setting} />
+                          {scene.setting}
+                        </div>
+                        <div className="absolute right-3 top-3 rounded-full border border-current/10 bg-surface/90 px-2.5 py-1.5 text-[8px] font-bold shadow-sm">
+                          {scene.camera} shot
+                        </div>
+                      </>
+                    ) : (
+                      <div className="absolute left-3 top-3 rounded-full border border-current/10 bg-surface/90 px-2.5 py-1.5 text-[8px] font-bold shadow-sm">
+                        Concept stage
+                      </div>
+                    )}
                   </div>
                   <div className="px-4 py-4">
-                    <p className="text-[12px] font-medium leading-[1.75]">{scene.caption}</p>
+                    <TextType
+                      key={`caption-${activeBeat}`}
+                      text={scene.caption}
+                      as="p"
+                      className="text-[12px] font-medium leading-[1.75]"
+                      typingSpeed={12}
+                      initialDelay={180}
+                      pauseDuration={1400}
+                      deletingSpeed={20}
+                      loop={false}
+                      showCursor
+                      cursorStyle="bar"
+                      cursorCharacter="|"
+                      cursorColor="currentColor"
+                      typeEffect="rise"
+                      startOnVisible
+                    />
                   </div>
-                </>
+                  </>
+                </AnimatedContent>
               )
             })()}
           </motion.div>

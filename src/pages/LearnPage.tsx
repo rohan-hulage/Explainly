@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronDown, Copy, Lightbulb, LoaderCircle, RefreshCw, Sparkles, WandSparkles } from 'lucide-react'
 import { getLearningTopic } from '../services/ai/mockAI'
 import { useLearningStore } from '../store/useLearningStore'
 import type { Difficulty, ExplanationLength, LearningTopic } from '../types/learning'
-import { ConceptAnimation, TextFlowMotion } from '../components/Visualization'
+import { TextFlowMotion } from '../components/Visualization'
 
 const difficulties: Difficulty[] = ['Beginner', 'Intermediate', 'Advanced']
 
@@ -44,8 +44,10 @@ export function LearnPage() {
   const requestedLevel = searchParams.get('level')
   const searchIntent = searchParams.get('intent') ?? 'overview'
   const navigate = useNavigate()
-  const [topicResult, setTopicResult] = useState<{ request: string; topic: LearningTopic } | null>(null)
+  const [topicResult, setTopicResult] = useState<{ request: string; level: Difficulty; topic: LearningTopic } | null>(null)
   const [loadError, setLoadError] = useState<{ request: string; message: string } | null>(null)
+  const [levelError, setLevelError] = useState<{ request: string; level: Difficulty; message: string } | null>(null)
+  const loadedRef = useRef<{ slug: string; level: Difficulty; intent: string } | null>(null)
   const [notice, setNotice] = useState('')
   const initialLevel = difficulties.includes(requestedLevel as Difficulty) ? requestedLevel as Difficulty : 'Beginner'
   const [difficultyState, setDifficultyState] = useState<{ request: string; value: Difficulty }>({ request: '', value: initialLevel })
@@ -57,20 +59,32 @@ export function LearnPage() {
   const addHistory = useLearningStore((state) => state.addHistory)
   const topic = topicResult?.request === slug ? topicResult.topic : null
   const error = loadError?.request === slug ? loadError.message : ''
-  const difficulty = difficultyState.request === slug ? difficultyState.value : 'Beginner'
+  const difficulty = difficultyState.request === slug ? difficultyState.value : initialLevel
   const isBookmarked = topic ? bookmarks.includes(topic.slug) : false
 
   useEffect(() => {
+    const loaded = loadedRef.current
+    if (loaded?.slug === slug && loaded.level === difficulty && loaded.intent === searchIntent) return
     let active = true
-    getLearningTopic(slug.replaceAll('-', ' '), initialLevel, searchIntent).then((result) => {
+    getLearningTopic(slug.replaceAll('-', ' '), difficulty, searchIntent).then((result) => {
       if (!active) return
-      setTopicResult({ request: slug, topic: result })
+      loadedRef.current = { slug, level: difficulty, intent: searchIntent }
+      setTopicResult({ request: slug, level: difficulty, topic: result })
       addHistory({ slug: result.slug, title: result.title, visitedAt: Date.now() })
     }).catch((reason: unknown) => {
-      if (active) setLoadError({ request: slug, message: reason instanceof Error ? reason.message : 'We could not load this topic. Please try again.' })
+      if (!active) return
+      const message = reason instanceof Error ? reason.message : 'We could not load this topic. Please try again.'
+      const previous = loadedRef.current
+      if (previous?.slug === slug) {
+        // Keep the lesson that is already open, and put the level control back to match it.
+        setLevelError({ request: slug, level: difficulty, message })
+        setDifficultyState({ request: slug, value: previous.level })
+      } else {
+        setLoadError({ request: slug, message })
+      }
     })
     return () => { active = false }
-  }, [slug, addHistory, initialLevel, searchIntent])
+  }, [slug, addHistory, difficulty, searchIntent])
 
   const explanation = useMemo(() => {
     if (!topic) return ''
@@ -98,7 +112,12 @@ export function LearnPage() {
     </main>
   )
 
-  function scrollTo(id: string) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }
+  function chooseLevel(level: Difficulty) {
+    setLevelError(null)
+    setDifficultyState({ request: slug, value: level })
+  }
+
+  function scrollTo(id: string) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
 
   return (
     <main className="page-container pb-20 pt-8 md:pt-12">
@@ -114,32 +133,42 @@ export function LearnPage() {
           <div className="sticky top-[72px] z-20 -mx-4 mb-8 border-y border-line bg-paper/95 px-4 py-3 backdrop-blur-xl md:static md:mx-0 md:rounded-2xl md:border md:px-4">
             <div className="flex items-center gap-2 overflow-x-auto">
               <span className="hidden shrink-0 text-[10px] font-bold text-muted sm:block">LEVEL</span>
-              <div className="flex shrink-0 rounded-lg bg-[#eeefeb] p-1 dark:bg-[#293029]">{difficulties.map((level) => <button key={level} onClick={() => setDifficultyState({ request: slug, value: level })} className={`rounded-md px-2.5 py-1.5 text-[10px] font-semibold transition ${difficulty === level ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}>{level}</button>)}</div>
+              <div className="flex shrink-0 rounded-lg bg-[#eeefeb] p-1 dark:bg-[#293029]">{difficulties.map((level) => <button key={level} onClick={() => chooseLevel(level)} className={`rounded-md px-2.5 py-1.5 text-[10px] font-semibold transition ${difficulty === level ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}>{level}</button>)}</div>
               <button onClick={() => setLength(length === 'Short' ? 'Detailed' : 'Short')} className="secondary-button !min-h-[34px] shrink-0 !px-2.5 !text-[10px]"><ChevronDown size={12} />{length}</button>
               <span className="mx-1 h-5 w-px shrink-0 bg-line" />
-              <button onClick={() => { setDifficultyState({ request: slug, value: 'Beginner' }); setLength('Short') }} className="secondary-button !min-h-[34px] shrink-0 !px-2.5 !text-[10px]"><WandSparkles size={12} />Simplify</button>
+              <button onClick={() => { chooseLevel('Beginner'); setLength('Short') }} className="secondary-button !min-h-[34px] shrink-0 !px-2.5 !text-[10px]"><WandSparkles size={12} />Simplify</button>
               <button onClick={() => { setExampleIndex((exampleIndex + 1) % topic.examples.length); scrollTo('examples') }} className="secondary-button !min-h-[34px] shrink-0 !px-2.5 !text-[10px]"><Lightbulb size={12} />Another example</button>
-              <button onClick={() => scrollTo('analogy')} className="secondary-button !min-h-[34px] shrink-0 !px-2.5 !text-[10px]"><Sparkles size={12} />Use analogy</button>
               <button onClick={() => scrollTo('quiz')} className="secondary-button !min-h-[34px] shrink-0 !px-2.5 !text-[10px]">Quiz</button>
               <button onClick={() => toggleBookmark(topic.slug)} className={`icon-button !h-[34px] !w-[34px] shrink-0 ${isBookmarked ? '!border-[#bed4c1] !text-forest' : ''}`} aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark topic'}><Bookmark size={14} fill={isBookmarked ? 'currentColor' : 'none'} /></button>
             </div>
+            {levelError?.request === slug && (
+              <div role="alert" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[#fff2ef] px-3 py-2 text-[11px] leading-relaxed text-[#8c4d45] dark:bg-[#3a2826] dark:text-[#f2b5ae]">
+                <span>We couldn’t load the {levelError.level} version, so you’re still on {difficulty}. {levelError.message}</span>
+                <button onClick={() => chooseLevel(levelError.level)} className="font-bold underline">Try again</button>
+              </div>
+            )}
           </div>
 
           <div className="space-y-6">
-            <section className="card-surface soft-shadow rounded-[20px] p-5 md:p-7">
+            <section id="simple" className="scroll-mt-36 md:scroll-mt-24 card-surface soft-shadow rounded-[20px] p-5 md:p-7">
               <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-green-soft text-forest"><Sparkles size={17} /></span><div><h2 className="text-[16px] font-bold">The simple version</h2><p className="mt-0.5 text-[10px] text-muted">Let’s start with the big picture</p></div></div><button onClick={copyExplanation} className="icon-button !h-9 !w-9" aria-label="Copy explanation">{copied ? <Check size={15} className="text-forest" /> : <Copy size={15} />}</button></div>
               <p className="lesson-copy">{explanation}</p>
-              <ConceptAnimation topic={topic} level={difficulty} />
-              <div id="examples" className="mt-5 rounded-xl border border-line bg-paper/70 px-4 py-4">
+              <TextFlowMotion
+                key={`explanation-${difficulty}-${topicResult?.level}`}
+                content={explanation}
+                title="Visual explanation"
+                accent="lavender"
+                scenes={topic.explanationScenes}
+                mode="explanation"
+                topicTitle={topic.title}
+                level={difficulty}
+              />
+              <div id="examples" className="scroll-mt-36 md:scroll-mt-24 mt-5 rounded-xl border border-line bg-paper/70 px-4 py-4">
                 <div className="mb-2 flex items-center justify-between">
                   <p className="text-[10px] font-bold uppercase tracking-[.12em] text-forest">See it in real life</p>
                   <span className="text-[9px] font-semibold text-muted">{(exampleIndex % topic.examples.length) + 1} of {topic.examples.length}</span>
                 </div>
-                <AnimatePresence mode="wait">
-                  <motion.p key={exampleIndex} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} className="text-[12px] leading-relaxed text-muted">
-                    {topic.examples[exampleIndex % topic.examples.length]}
-                  </motion.p>
-                </AnimatePresence>
+                <p className="text-[12px] leading-relaxed text-muted">{topic.examples[exampleIndex % topic.examples.length]}</p>
                 <div className="mt-3 flex gap-2">
                   {topic.examples.map((_, index) => (
                     <button aria-label={`Show example ${index + 1}`} key={index} onClick={() => setExampleIndex(index)} className={`h-1.5 rounded-full transition-all ${index === exampleIndex % topic.examples.length ? 'w-6 bg-forest' : 'w-2 bg-[#dce2da]'}`} />
@@ -152,16 +181,11 @@ export function LearnPage() {
             {topic.story && (
               <section className="card-surface rounded-[20px] p-5 md:p-7">
                 <div className="mb-4 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf1ff] text-[#6d76ad]"><Sparkles size={17} /></span><div><h2 className="text-[16px] font-bold">A story to make it stick</h2><p className="mt-0.5 text-[10px] text-muted">Follow one small situation</p></div></div>
-                <TextFlowMotion content={topic.story} title="Follow the story from start to end" accent="lavender" scenes={topic.storyScenes} />
+                <TextFlowMotion key={`story-${difficulty}-${topicResult?.level}`} content={topic.story} title="Story video" accent="lavender" scenes={topic.storyScenes} mode="story" topicTitle={topic.title} level={difficulty} />
               </section>
             )}
 
-            <section id="analogy" className="card-surface rounded-[20px] p-5 md:p-7">
-              <div className="mb-4 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#fff2e8] text-[#b8784e]"><Lightbulb size={17} /></span><div><h2 className="text-[16px] font-bold">Picture it this way</h2><p className="mt-0.5 text-[10px] text-muted">A familiar idea, a fresh perspective</p></div></div>
-              <TextFlowMotion content={topic.analogy} title="Compare the familiar idea to the concept" accent="peach" scenes={topic.analogyScenes} />
-            </section>
-
-            <section className="card-surface rounded-[20px] p-5 md:p-7">
+            <section id="how-it-works" className="scroll-mt-36 md:scroll-mt-24 card-surface rounded-[20px] p-5 md:p-7">
               <div className="mb-5 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf1ff] text-[#6d76ad]"><span className="text-sm font-extrabold">↗</span></span><div><h2 className="text-[16px] font-bold">How it works</h2><p className="mt-0.5 text-[10px] text-muted">One step at a time</p></div></div>
               <div className="space-y-0">{topic.steps.map((step, index) => <div key={step} className="flex gap-3"><div className="flex flex-col items-center"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#cfe0d1] bg-[#f0f7f0] text-[10px] font-bold text-forest">{index + 1}</span>{index < topic.steps.length - 1 && <span className="my-1 min-h-5 w-px flex-1 bg-line" />}</div><p className="pb-5 pt-1 text-[12px] leading-relaxed text-muted">{step}</p></div>)}</div>
             </section>
@@ -171,7 +195,7 @@ export function LearnPage() {
               <ul className="space-y-3">{topic.takeaways.map((item) => <li key={item} className="flex gap-2.5 text-[12px] leading-relaxed text-muted"><Check size={15} className="mt-0.5 shrink-0 text-forest" />{item}</li>)}</ul>
             </section>
 
-            <section id="quiz" className="card-surface rounded-[20px] p-5 md:p-7">
+            <section id="quiz" className="scroll-mt-36 md:scroll-mt-24 card-surface rounded-[20px] p-5 md:p-7">
               <div className="mb-5 flex items-start justify-between gap-3"><div><p className="eyebrow mb-1">A quick check-in</p><h2 className="text-[16px] font-bold">Test your understanding</h2><p className="mt-1 text-[11px] text-muted">No pressure. Every answer is a chance to learn.</p></div><span className="shrink-0 rounded-full bg-[#fff3d6] px-2.5 py-1.5 text-[10px] font-bold text-[#9a7427]">+10 points</span></div>
               <Quiz key={topic.slug} topic={topic} />
             </section>
@@ -185,7 +209,7 @@ export function LearnPage() {
 
         <aside className="hidden lg:block">
           <div className="sticky top-28 space-y-4">
-            <div className="card-surface rounded-2xl p-4"><p className="mb-3 text-[10px] font-bold uppercase tracking-[.12em] text-muted">In this guide</p>{[['simple', 'The simple version'], ['analogy', 'Picture it this way'], ['how-it-works', 'How it works'], ['examples', 'A few examples'], ['quiz', 'Test yourself']].map(([id, label], index) => <button key={id} onClick={() => scrollTo(id)} className="flex w-full items-center gap-2 py-2 text-left text-[11px] text-muted hover:text-forest"><span className="w-4 text-[9px] text-[#a3aaa1]">0{index + 1}</span>{label}</button>)}</div>
+            <div className="card-surface rounded-2xl p-4"><p className="mb-3 text-[10px] font-bold uppercase tracking-[.12em] text-muted">In this guide</p>{[['simple', 'The simple version'], ['how-it-works', 'How it works'], ['examples', 'A few examples'], ['quiz', 'Test yourself']].map(([id, label], index) => <button key={id} onClick={() => scrollTo(id)} className="flex w-full items-center gap-2 py-2 text-left text-[11px] text-muted hover:text-forest"><span className="w-4 text-[9px] text-[#a3aaa1]">0{index + 1}</span>{label}</button>)}</div>
             <div className="rounded-2xl border border-[#dce8dd] bg-[#f0f6f0] p-4 dark:border-line dark:bg-green-soft"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface text-forest"><Sparkles size={15} /></span><p className="mt-3 text-[12px] font-bold">Learn your way</p><p className="mt-1 text-[10px] leading-relaxed text-muted">Adjust the reading level or simplify any explanation, whenever you need.</p></div>
           </div>
         </aside>

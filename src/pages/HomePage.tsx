@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { ArrowRight, ArrowUpRight, Atom, BookOpen, Brain, ChevronRight, Command, Search, Sparkles, Wifi } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { TopicCard } from '../components/TopicCard'
@@ -120,13 +120,6 @@ export function HomePage() {
               <span className="text-[10px] font-semibold">Built around your curiosity</span>
             </div>
           </motion.div>
-        </div>
-      </section>
-
-      <section className="border-y border-line bg-surface/60 py-5">
-        <div className="page-container flex flex-wrap items-center justify-center gap-x-7 gap-y-3 md:justify-between">
-          <span className="text-[11px] font-bold text-muted">A world of ideas, one clear path</span>
-          {categories.map((category) => <button key={category} onClick={() => { setSelectedCategory(category); document.getElementById('explore')?.scrollIntoView({ behavior: 'smooth' }) }} className="text-[11px] font-medium text-muted transition hover:text-forest">{category}</button>).slice(0, 6)}
         </div>
       </section>
 

@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { motion } from 'motion/react'
 import { ArrowUpRight, Binary, Brain, Clock3, Globe2, Sparkles, Sun } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { LearningTopic } from '../types/learning'

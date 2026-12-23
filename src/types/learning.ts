@@ -32,6 +32,9 @@ export interface NarrativeScene {
   prop?: 'phone' | 'box' | 'letter' | 'computer' | 'map' | 'data' | 'lightbulb' | 'none'
   action?: 'walk' | 'think' | 'look' | 'open' | 'send' | 'receive' | 'compare' | 'point' | 'wait'
   camera?: 'wide' | 'close' | 'follow' | 'pan'
+  visual?: string
+  objects?: string[]
+  palette?: string[]
 }
 
 export interface LearningTopic {
@@ -46,8 +49,10 @@ export interface LearningTopic {
   explanation: string
   analogy: string
   story?: string
+  explanationScenes?: NarrativeScene[]
   storyScenes?: NarrativeScene[]
   analogyScenes?: NarrativeScene[]
+  exampleScenes?: NarrativeScene[]
   steps: string[]
   examples: string[]
   takeaways: string[]

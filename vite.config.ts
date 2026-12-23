@@ -3,6 +3,85 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 
+function inferServerScene(text: string, index: number, title: string) {
+  const context = `${title} ${text}`.toLowerCase()
+  const objects: string[] = []
+  const patterns: Array<[RegExp, string]> = [
+    [/\b(quantum|atom|electron|proton|neutron|particle)\b/, 'quantum atom'],
+    [/\b(probability|wave|frequency)\b/, 'probability wave'],
+    [/\b(binary search|sorted|array|search|comparison)\b/, 'binary search'],
+    [/\b(fraction|divide|division|ratio|percentage)\b/, 'fraction'],
+    [/\b(calculus|derivative|integral|equation|function|graph)\b/, 'equation'],
+    [/\b(photosynthesis|chlorophyll|plant|leaf)\b/, 'photosynthesis'],
+    [/\b(sunlight|oxygen|water|carbon)\b/, 'sunlight'],
+    [/\b(cell|biology|dna|gene|chromosome)\b/, 'dna'],
+    [/\b(chemistry|molecule|chemical|reaction)\b/, 'molecule'],
+    [/\b(history|historical|civilization|empire|war)\b/, 'timeline'],
+    [/\b(economics|finance|market|investment|revenue)\b/, 'market'],
+    [/\b(psychology|memory|emotion|behavior)\b/, 'memory'],
+    [/\b(gravity|force|pressure|motion|velocity|acceleration)\b/, 'force'],
+    [/\b(aircraft|airplane|jet|engine|turbine|fuel)\b/, 'aircraft engine'],
+    [/\b(server|website|internet|dns|router|network)\b/, 'server'],
+    [/\b(phone|browser|device|screen)\b/, 'phone'],
+    [/\b(data|database|packet|record)\b/, 'data'],
+    [/\b(mail|letter|message|email)\b/, 'mail'],
+    [/\b(map|route|road|navigation)\b/, 'map'],
+    [/\b(package|parcel|box)\b/, 'package'],
+    [/\b(school|classroom|student|teacher)\b/, 'school'],
+    [/\b(shop|store|customer|purchase)\b/, 'shopping'],
+    [/\b(money|coin|bank|price)\b/, 'money'],
+    [/\b(health|medical|patient|heart)\b/, 'health'],
+    [/\b(car|vehicle|drive)\b/, 'car'],
+    [/\b(plane|flight|airport)\b/, 'plane'],
+    [/\b(train|rail)\b/, 'train'],
+    [/\b(factory|machine|industry)\b/, 'factory'],
+    [/\b(plant|leaf|nature|earth)\b/, 'nature'],
+    [/\b(sun|star|planet|orbit|space|solar)\b/, 'solar'],
+    [/\b(cat|dog|animal)\b/, 'cat'],
+    [/\b(code|model|algorithm|machine learning|neural|learning)\b/, 'computer'],
+  ]
+  for (const [pattern, objectName] of patterns) {
+    if (pattern.test(context)) objects.push(objectName)
+  }
+  if (!objects.length) {
+    const words = context
+      .replace(/[^a-z0-9\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((word) => word.length > 3)
+      .filter((word) => !['beginner', 'intermediate', 'advanced', 'explanation', 'concept', 'topic', 'scene', 'picture', 'simple'].includes(word))
+    objects.push(...[...new Set(words)].slice(0, 6))
+  }
+
+  const character = /\b(teacher|instructor)\b/.test(context)
+    ? 'teacher'
+    : /\b(student|learner|child|pupil)\b/.test(context)
+      ? 'student'
+      : /\b(customer|buyer|shopper)\b/.test(context)
+        ? 'customer'
+        : /\b(worker|developer|engineer|maker)\b/.test(context)
+          ? 'worker'
+          : /\b(person|people|human|user|friend|family|man|woman|she|he)\b/.test(context)
+            ? 'person'
+            : 'none'
+
+  return {
+    caption: text,
+    character,
+    setting: /\b(school|classroom)\b/.test(context) ? 'school' : /\b(office|workplace)\b/.test(context) ? 'office' : /\b(home|house)\b/.test(context) ? 'home' : /\b(street|road|city)\b/.test(context) ? 'street' : /\b(network|server|computer)\b/.test(context) ? 'network' : 'generic',
+    prop: 'none',
+    action: /\b(send|route|deliver|move|carry)\b/.test(context) ? 'send' : /\b(compare|difference|versus)\b/.test(context) ? 'compare' : /\b(open|receive|arrive|find)\b/.test(context) ? 'receive' : /\b(look|watch|notice)\b/.test(context) ? 'look' : /\b(think|wonder|realize|understand)\b/.test(context) ? 'think' : 'point',
+    camera: index === 0 ? 'wide' : index === 1 ? 'follow' : 'close',
+    visual: text,
+    objects: [...new Set(objects)],
+    palette: index % 3 === 0 ? ['#edf5ee', '#397150', '#dcecdf'] : index % 3 === 1 ? ['#f5f3ff', '#675e9c', '#dedaf2'] : ['#fff3e9', '#a66f52', '#eed7c7'],
+  }
+}
+
+function createFallbackScenes(text: string, title: string) {
+  const beats = text.split(/(?<=[.!?])\s+/).map((beat) => beat.trim()).filter(Boolean)
+  return beats.map((beat, index) => inferServerScene(beat, index, title))
+}
+
 function normalizeGeneratedTopic(topic: Record<string, unknown>, slug: string, requestedTopic: string, level = 'Beginner', intent = 'overview') {
   const conceptText = `${requestedTopic} ${typeof topic.title === 'string' ? topic.title : ''}`.toLowerCase()
   const requestedVisualization = typeof topic.visualization === 'string' ? topic.visualization : 'generic'
@@ -111,6 +190,13 @@ function normalizeGeneratedTopic(topic: Record<string, unknown>, slug: string, r
           prop: typeof scene.prop === 'string' ? scene.prop : undefined,
           action: typeof scene.action === 'string' ? scene.action : undefined,
           camera: typeof scene.camera === 'string' ? scene.camera : undefined,
+          visual: typeof scene.visual === 'string' ? scene.visual : undefined,
+          objects: Array.isArray(scene.objects)
+            ? scene.objects.filter((object): object is string => typeof object === 'string')
+            : undefined,
+          palette: Array.isArray(scene.palette)
+            ? scene.palette.filter((color): color is string => typeof color === 'string').slice(0, 3)
+            : undefined,
         }))
         .filter((scene) => scene.caption)
     : []
@@ -131,8 +217,14 @@ function normalizeGeneratedTopic(topic: Record<string, unknown>, slug: string, r
     learningIntent: ['overview', 'process', 'reason', 'compare', 'example'].includes(intent) ? intent : 'overview',
     analogy: typeof topic.analogy === 'string' ? topic.analogy : `Compare ${requestedTopic} with a familiar system, then notice how the smaller parts work together.`,
     story: typeof topic.story === 'string' ? topic.story : undefined,
-    storyScenes: normalizeScenes(topic.storyScenes),
-    analogyScenes: normalizeScenes(topic.analogyScenes),
+    explanationScenes: normalizeScenes(topic.explanationScenes).length
+      ? normalizeScenes(topic.explanationScenes)
+      : createFallbackScenes(typeof topic.explanation === 'string' ? topic.explanation : requestedTopic, typeof topic.title === 'string' ? topic.title : requestedTopic),
+    storyScenes: normalizeScenes(topic.storyScenes).length
+      ? normalizeScenes(topic.storyScenes)
+      : typeof topic.story === 'string'
+        ? createFallbackScenes(topic.story, typeof topic.title === 'string' ? topic.title : requestedTopic)
+        : [],
     steps,
     examples: Array.isArray(topic.examples) && topic.examples.some((example) => typeof example === 'string')
       ? topic.examples.filter((example): example is string => typeof example === 'string')
@@ -186,7 +278,7 @@ function topicApiPlugin(apiKey: string): Plugin {
             await mkdir(cacheDirectory, { recursive: true })
             const safeLevel = ['Beginner', 'Intermediate', 'Advanced'].includes(level) ? level : 'Beginner'
             const safeIntent = ['overview', 'process', 'reason', 'compare', 'example'].includes(intent) ? intent : 'overview'
-            const cacheFile = resolve(cacheDirectory, `v5-${slug.replace(/[^a-z0-9-]/gi, '-')}-${safeLevel.toLowerCase()}-${safeIntent}.json`)
+            const cacheFile = resolve(cacheDirectory, `v10-${slug.replace(/[^a-z0-9-]/gi, '-')}-${safeLevel.toLowerCase()}-${safeIntent}.json`)
             try {
               const cached = await readFile(cacheFile, 'utf8')
               const cachedTopic = normalizeGeneratedTopic(JSON.parse(cached) as Record<string, unknown>, slug, topic, safeLevel, safeIntent)
@@ -210,21 +302,30 @@ The learner's stated goal: ${safeIntent}. For "overview", lead with the central 
 For "process", emphasize sequence and cause-and-effect. For "reason", emphasize purpose and why it matters.
 For "compare", organize the explanation around meaningful similarities and differences.
 For "example", begin with a concrete scenario and keep the explanation grounded in practical use.
-Provide 5-8 practical examples, varied across everyday situations, a classroom analogy, a workplace use,
+Provide 5-8 practical examples, varied across everyday situations, a classroom scenario, a workplace use,
 a surprising or edge case, and (at higher levels) a technical or real-world system. Do not reuse
 the same example family or give only four-step diagrams with three nodes.
-Write the story as 5-8 short chronological scene beats and the analogy as 5-8 short visual steps.
-Avoid reducing either section to a generic three-card process.
-Story and analogy must include cinematic scene plans named storyScenes and analogyScenes.
+Write the story as 5-8 short chronological scene beats.
+Avoid reducing it to a generic three-card process.
+The lesson must include cinematic scene plans named explanationScenes and storyScenes.
 Each scene needs caption, character (person, student, teacher, customer, worker, or none),
 setting (home, school, office, street, studio, network, or generic),
 prop (phone, box, letter, computer, map, data, lightbulb, or none),
 action (walk, think, look, open, send, receive, compare, point, or wait),
-and camera (wide, close, follow, or pan). If the text mentions a human, character must not be none.
+camera (wide, close, follow, or pan), visual, objects, and palette. If the text mentions a human, character must not be none.
 The scene caption must use the exact narrated event and must show the person or object being described.
+The visual field must describe one exact, literal shot (for example "a student opens a laptop",
+"satellite packets move across a server", or "Earth orbiting the Sun").
+objects must list every clearly visible subject or prop named by that scene. Do not reuse
+generic human/brain/lightbulb visuals when the text discusses a specific object or system.
+palette must contain three CSS hex colors that match the scene's mood and subject.
+Objects must include every subject and prop needed to show the complete situation. Do not limit
+each scene to 2-3 objects; if the text describes a room, people, equipment, documents, or several
+connected systems, show them together in the same frame when composition allows.
+explanationScenes must cover the exact explanation in chronological or causal visual beats.
 Return JSON only with: slug, title, category, description, readingTime, color,
-icon, visualization, explanation, intermediate, advanced, analogy, story, steps,
-examples, takeaways, quiz, related, storyScenes, analogyScenes, and animation.
+icon, visualization, explanation, intermediate, advanced, story, steps,
+examples, takeaways, quiz, related, explanationScenes, storyScenes, and animation.
 The slug must be "${slug}".
 Visualization must be one of: http, tcpip, neural, binary, solar, tokenization, pcf, spfx, generic.
 Animation kind must be one of: process, network, comparison, timeline, hierarchy, cycle, parts, cards.
@@ -238,7 +339,7 @@ Act as a patient teacher. Start with a concrete human story or familiar situatio
 then explain the central idea and move into precise but approachable details.
 Use a different opening hook for this topic; do not start with "Imagine" or "Think of"
 when another structure would be more natural. Do not repeat the same sentence or
-explanation across the explanation, story, analogy, examples, and takeaways.
+explanation across the explanation, story, examples, and takeaways.
 Do not repeat the same generic process animation for unrelated topics. Use accurate information.
 Do not invent facts, citations, equations, or quotations.`
 
