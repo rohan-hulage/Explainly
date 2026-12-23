@@ -1,8 +1,8 @@
 /**
  * The diagrams a lesson can use. Each type shows a different kind of relationship, so the
- * picture itself carries meaning. Shared by the React app and the topic API in vite.config.ts.
+ * picture itself carries meaning. Shared by the React app and the lesson server.
  */
-export interface Beat {
+interface Beat {
   text: string
   /** Indexes of the parts this step is about. */
   focus: number[]
@@ -36,7 +36,7 @@ export type DiagramOf<T extends DiagramType> = Extract<Diagram, { type: T }>
 type Raw = Record<string, unknown>
 const isRecord = (value: unknown): value is Raw => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
-function text(value: unknown, max = 34): string {
+function text(value: unknown, max: number): string {
   const clean = typeof value === 'string' || typeof value === 'number' ? String(value).replace(/\s+/g, ' ').trim() : ''
   if (clean.length <= max) return clean
   const cut = clean.slice(0, max - 1)
@@ -44,7 +44,7 @@ function text(value: unknown, max = 34): string {
   return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[,;:]$/, '')}…`
 }
 const records = (value: unknown, max: number) => (Array.isArray(value) ? value.filter(isRecord).slice(0, max) : [])
-const strings = (value: unknown, max: number, length = 34) => (Array.isArray(value) ? value.map((item) => text(item, length)).filter(Boolean).slice(0, max) : [])
+const strings = (value: unknown, max: number, length: number) => (Array.isArray(value) ? value.map((item) => text(item, length)).filter(Boolean).slice(0, max) : [])
 const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 const allLabelled = (items: { label: string }[]) => items.every((item) => item.label)

@@ -4,17 +4,16 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import type { Diagram } from '../src/lib/diagrams.ts'
 import { toSlug } from '../src/lib/slug.ts'
-import type { UsedDiagram } from '../src/services/ai/prompts.ts'
+import { difficulties } from '../src/types/learning.ts'
 import { HttpError } from './httpError.ts'
-import { generateLesson, type LessonRequest } from './lessons.ts'
+import { generateLesson } from './lessons.ts'
 import { createLimiter, type LimitOptions } from './limits.ts'
+import { intents, type LessonRequest, type UsedDiagram } from './prompts.ts'
 
 /** Raise this when the lesson format changes, so older saved lessons are created again. */
 const CACHE_VERSION = 'v12'
 const MAX_BODY_BYTES = 4096
 const MAX_TOPIC_LENGTH = 120
-const LEVELS = ['Beginner', 'Intermediate', 'Advanced']
-const INTENTS = ['overview', 'process', 'reason', 'compare', 'example']
 
 export interface TopicApiOptions {
   apiKey: string
@@ -55,8 +54,8 @@ function parseRequest(body: unknown): LessonRequest {
     // Saved lessons are shared by slug. Prompting with the slug's own words means nobody can
     // hide extra instructions in a topic and change what everyone else sees.
     topic: slug.split(/-+/).join(' '),
-    level: LEVELS.find((item) => item === level) ?? 'Beginner',
-    intent: INTENTS.find((item) => item === intent) ?? 'overview',
+    level: difficulties.find((item) => item === level) ?? 'Beginner',
+    intent: intents.find((item) => item === intent) ?? 'overview',
   }
 }
 
@@ -75,7 +74,7 @@ export function createTopicApi({ apiKey, cacheDirectory, limits, clientIpHeader 
 
   /** The main diagrams this topic's other levels already use. */
   async function diagramsInOtherLevels(lesson: LessonRequest): Promise<UsedDiagram[]> {
-    const found = await Promise.all(LEVELS.filter((level) => level !== lesson.level).map(async (level) => {
+    const found = await Promise.all(difficulties.filter((level) => level !== lesson.level).map(async (level) => {
       try {
         const { diagram } = JSON.parse(await readFile(fileFor({ ...lesson, level }), 'utf8')) as { diagram?: Diagram }
         return diagram ? [{ level, type: diagram.type, beats: diagram.beats.map((beat) => beat.text) }] : []

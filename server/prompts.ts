@@ -1,14 +1,20 @@
+import type { Difficulty } from '../src/types/learning.ts'
+
+export const intents = ['overview', 'process', 'reason', 'compare', 'example'] as const
+
+export interface LessonRequest { topic: string; slug: string; level: Difficulty; intent: (typeof intents)[number] }
+
+/** The main diagram another level of the same topic already uses. */
+export interface UsedDiagram { level: Difficulty; type: string; beats: string[] }
+
 /** What the main diagram should answer at each level, so moving up a level shows something new. */
-const DIAGRAM_GOALS: Record<string, string> = {
+const DIAGRAM_GOALS: Record<Difficulty, string> = {
   Beginner: 'WHAT HAPPENS. Show the one core idea with 2-4 familiar parts, everyday words and 2-3 beats. Often transform, cycle, forces, map, sort or reaction.',
   Intermediate: 'HOW IT WORKS INSIDE. Open up the mechanism a beginner would not see: the named parts, the order they act in and how they affect each other, using proper terms and 3-5 beats. Often network, layers, timeline, tree or cycle.',
   Advanced: 'WHAT IT DEPENDS ON. Show how the outcome changes with conditions: a quantitative relationship, trade-off, limit, failure or edge case, using precise terms and 3-5 beats. Often graph, compare, bars or tree. Do not retell the basic process.',
 }
 
-export interface UsedDiagram { level: string; type: string; beats: string[] }
-
-/** Builds the lesson prompt. Runs on the server only (see server/lessons.ts). */
-export function buildLessonPrompt({ topic, slug, level, intent }: { topic: string; slug: string; level: string; intent: string }, used: UsedDiagram[] = []) {
+export function buildLessonPrompt({ topic, slug, level, intent }: LessonRequest, used: UsedDiagram[]) {
   const alreadyShown = used.length
     ? `\nThe learner can switch levels, and these main diagrams are already taken:\n${used.map((item) => `- ${item.level}: ${item.type} (${item.beats.join(' ')})`).join('\n')}\nYour main diagram must use a different type and show something those do not.`
     : ''
@@ -18,8 +24,7 @@ Beginner: plain language, short sentences, familiar situations. Intermediate: pr
 The learner's goal: ${intent}. overview = the central idea; process = sequence and cause; reason = why it matters; compare = similarities and differences; example = one concrete scenario.
 
 Return JSON only, with these fields:
-slug ("${slug}"), title, category, description (one sentence), readingTime (number), color, icon,
-visualization (http, tcpip, neural, binary, solar, tokenization, pcf, spfx or generic),
+slug ("${slug}"), title, category, description (one sentence), readingTime (number),
 explanation (3-5 sentences), intermediate, advanced,
 diagram (see below),
 story (2-4 sentences: one real person meets this idea in a concrete situation),
@@ -51,7 +56,7 @@ First decide what kind of relationship the idea is, then pick the matching type.
 Every diagram also needs "beats": 2-5 steps, each {"text": at most 12 words, "focus": [indexes of the parts this step is about]}. Each beat describes exactly the parts in its focus and adds one new idea, in cause-and-effect order, and every part appears in some beat.
 Example diagrams use 2-3 beats.
 Labels are 1-3 words and specific to this topic: never "Input", "Process", "Step 1" or "Key part". Beat text must not repeat the explanation's sentences.
-For this ${level} lesson, the main diagram answers: ${DIAGRAM_GOALS[level] ?? DIAGRAM_GOALS.Beginner}${alreadyShown}
+For this ${level} lesson, the main diagram answers: ${DIAGRAM_GOALS[level]}${alreadyShown}
 The main diagram and every example diagram must each use a DIFFERENT type. At least two examples must have a diagram, so choose situations that can be drawn well. Use null only when no type fits.
 Set "exact": true only when every number is an established fact you are sure of. Otherwise omit it. bars and share are only for real, established numbers and must have "exact": true; never invent scores or percentages for them.
 

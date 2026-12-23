@@ -25,7 +25,7 @@ export function ProfilePage({ leaderboardOnly = false }: { leaderboardOnly?: boo
 
   return (
     <main className="page-container min-h-[calc(100vh-72px)] pb-20 pt-12">
-      {!leaderboardOnly && (
+      {!leaderboardOnly && <>
         <section className="mb-8 grid gap-4 md:grid-cols-[1.4fr_.6fr]">
           <div className="card-surface soft-shadow relative overflow-hidden rounded-[24px] p-6 md:p-8">
             <div className="absolute -right-16 -top-20 h-48 w-48 rounded-full bg-green-soft opacity-70" />
@@ -47,15 +47,12 @@ export function ProfilePage({ leaderboardOnly = false }: { leaderboardOnly?: boo
             <p className="mt-1 text-[11px] text-white/70">{totalPoints} learning points</p>
           </div>
         </section>
-      )}
-
-      {!leaderboardOnly && (
         <section className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-3">
-          <StatCard icon={<Sparkles size={17} />} label="Total points" value={totalPoints.toString()} copy="10 per correct answer" />
-          <StatCard icon={<CheckCircle2 size={17} />} label="Correct answers" value={correctAnswers.toString()} copy="Answers you have mastered" />
-          <StatCard icon={<Trophy size={17} />} label="Topics explored" value={history.length.toString()} copy="Curiosity kept moving" />
+          <StatCard icon={<Sparkles size={17} />} label="Total points" value={totalPoints} copy="10 per correct answer" />
+          <StatCard icon={<CheckCircle2 size={17} />} label="Correct answers" value={correctAnswers} copy="Answers you have mastered" />
+          <StatCard icon={<Trophy size={17} />} label="Topics explored" value={history.length} copy="Curiosity kept moving" />
         </section>
-      )}
+      </>}
 
       <section className="card-surface rounded-[24px] p-5 md:p-7">
         <div className="mb-5 flex items-end justify-between gap-4">
@@ -84,7 +81,7 @@ export function ProfilePage({ leaderboardOnly = false }: { leaderboardOnly?: boo
   )
 }
 
-function StatCard({ icon, label, value, copy }: { icon: ReactNode; label: string; value: string; copy: string }) {
+function StatCard({ icon, label, value, copy }: { icon: ReactNode; label: string; value: number; copy: string }) {
   return (
     <div className="card-surface rounded-[18px] p-4">
       <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-soft text-forest">{icon}</span>

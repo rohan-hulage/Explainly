@@ -1,144 +1,89 @@
 import { parseDiagram, type Diagram } from '../src/lib/diagrams.ts'
-import { buildLessonPrompt, type UsedDiagram } from '../src/services/ai/prompts.ts'
+import type { LearningTopic, QuizQuestion } from '../src/types/learning.ts'
 import { HttpError } from './httpError.ts'
+import { buildLessonPrompt, type LessonRequest, type UsedDiagram } from './prompts.ts'
+
+type Raw = Record<string, unknown>
+
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
+const isRecord = (value: unknown): value is Raw => Boolean(value) && typeof value === 'object'
+const isText = (value: unknown): value is string => typeof value === 'string' && Boolean(value.trim())
+const textOr = <T>(value: unknown, fallback: T) => (typeof value === 'string' ? value : fallback)
 
 /** Models sometimes return an example as an object, so read the sentence out of whatever shape arrives. */
 function normalizeExamples(raw: unknown, mainType: string | undefined) {
   const used = new Set([mainType])
-  return (Array.isArray(raw) ? raw : []).flatMap((item: unknown): { text: string; diagram: Diagram | null }[] => {
-    if (typeof item === 'string') return item.trim() ? [{ text: item.trim(), diagram: null }] : []
-    if (!item || typeof item !== 'object') return []
-    const record = item as Record<string, unknown>
-    const body = [record.text, record.description, record.detail, record.example, record.scenario].find((value): value is string => typeof value === 'string' && Boolean(value.trim()))
-    const text = body ?? (typeof record.title === 'string' ? record.title : '')
+  return list(raw).flatMap((item): { text: string; diagram: Diagram | null }[] => {
+    if (isText(item)) return [{ text: item.trim(), diagram: null }]
+    if (!isRecord(item)) return []
+    const text = [item.text, item.description, item.detail, item.example, item.scenario, item.title].find(isText)
     if (!text) return []
     // Keep each picture distinct: a repeated type is dropped and the sentence stands alone.
-    const diagram = parseDiagram(record.diagram)
+    const diagram = parseDiagram(item.diagram)
     if (!diagram || used.has(diagram.type)) return [{ text, diagram: null }]
     used.add(diagram.type)
     return [{ text, diagram }]
   }).sort((a, b) => Number(!a.diagram) - Number(!b.diagram)) // Open on an example with a picture.
 }
 
-export function normalizeGeneratedTopic(topic: Record<string, unknown>, slug: string, requestedTopic: string, level = 'Beginner', intent = 'overview') {
-  const conceptText = `${requestedTopic} ${typeof topic.title === 'string' ? topic.title : ''}`.toLowerCase()
-  const requestedVisualization = typeof topic.visualization === 'string' ? topic.visualization : 'generic'
-  const visualizationAffinities: Record<string, RegExp> = {
-    http: /\b(internet|website|web page|dns|http|url)\b/,
-    tcpip: /\b(tcp|udp|ip model|tcp\/ip|internet protocol suite)\b/,
-    neural: /\b(machine learning|neural network|artificial intelligence|deep learning)\b/,
-    binary: /\bbinary search\b/,
-    solar: /\b(solar system|planet|planets|orbit)\b/,
-    tokenization: /\b(tokenization|tokenizer|tokens?|byte-pair encoding|subword)\b/,
-    pcf: /\b(pcf|power apps component framework)\b/,
-    spfx: /\b(spfx|sharepoint framework)\b/,
-  }
-  const safeVisualization = requestedVisualization === 'generic'
-    ? 'generic'
-    : visualizationAffinities[requestedVisualization]?.test(conceptText)
-      ? requestedVisualization
-      : 'generic'
+function normalizeSteps(raw: unknown) {
+  return list(raw)
+    .map((step) => (isRecord(step) ? [step.title, step.detail].filter(isText).join(': ') : step))
+    .filter(isText)
+}
 
-  const rawSteps = Array.isArray(topic.steps) ? topic.steps : []
-  const normalizedSteps = rawSteps.map((step) => {
-    if (typeof step === 'string') return step
-    if (step && typeof step === 'object') {
-      const item = step as { title?: unknown; detail?: unknown }
-      const title = typeof item.title === 'string' ? item.title : ''
-      const detail = typeof item.detail === 'string' ? item.detail : ''
-      return [title, detail].filter(Boolean).join(': ')
-    }
-    return ''
-  }).filter(Boolean)
-  const steps = normalizedSteps.length
-    ? normalizedSteps
-    : [`Identify the main question that ${requestedTopic} helps answer.`]
-
-  const rawQuiz = Array.isArray(topic.quiz) ? topic.quiz : []
-  const normalizedQuiz = rawQuiz.map((item, index) => {
-    if (item && typeof item === 'object') {
-      const question = item as {
-        id?: unknown
-        prompt?: unknown
-        question?: unknown
-        options?: unknown
-        answer?: unknown
-        explanation?: unknown
-        kind?: unknown
-      }
-      const options = Array.isArray(question.options)
-        ? question.options.filter((option): option is string => typeof option === 'string')
-        : []
-      const answerIndex = typeof question.answer === 'number'
-        ? question.answer
-        : options.findIndex((option) => option === question.answer)
-      return {
-        id: typeof question.id === 'string' ? question.id : `${slug}-q${index + 1}`,
-        prompt: typeof question.prompt === 'string'
-          ? question.prompt
-          : typeof question.question === 'string' ? question.question : 'What did you learn?',
-        options,
-        answer: answerIndex >= 0 ? answerIndex : 0,
-        explanation: typeof question.explanation === 'string'
-          ? question.explanation
-          : 'This answer matches the explanation above.',
-        kind: question.kind === 'true-false' || question.kind === 'scenario' ? question.kind : 'multiple-choice',
-      }
-    }
+function normalizeQuiz(raw: unknown, slug: string) {
+  return list(raw).filter(isRecord).map((question, index): QuizQuestion => {
+    const options = list(question.options).filter((option): option is string => typeof option === 'string')
+    const answer = typeof question.answer === 'number' ? question.answer : options.findIndex((option) => option === question.answer)
     return {
-      id: `${slug}-q${index + 1}`,
-      prompt: 'What did you learn?',
-      options: ['Review the explanation', 'Skip this question'],
-      answer: 0,
-      explanation: 'The explanation above covers this idea.',
-      kind: 'multiple-choice',
+      id: textOr(question.id, `${slug}-q${index + 1}`),
+      prompt: textOr(question.prompt, textOr(question.question, 'What did you learn?')),
+      options,
+      answer: Math.max(0, answer),
+      explanation: textOr(question.explanation, 'This answer matches the explanation above.'),
+      kind: question.kind === 'true-false' || question.kind === 'scenario' ? question.kind : 'multiple-choice',
     }
   })
-  const quiz = normalizedQuiz.length
-    ? normalizedQuiz
-    : [{
-        id: `${slug}-q1`,
-        prompt: `What is a helpful first step for understanding ${requestedTopic}?`,
-        options: ['Start with the main idea', 'Memorize every detail first'],
-        answer: 0,
-        explanation: 'A clear big-picture model gives the smaller details somewhere to fit.',
-        kind: 'multiple-choice',
-      }]
+}
 
-  const diagram = parseDiagram(topic.diagram)
-  const examples = normalizeExamples(topic.examples, diagram?.type)
-
+/** Keeps only the fields the app uses, in the shape it expects. */
+function normalizeLesson(raw: Raw, { slug, topic }: LessonRequest): LearningTopic {
+  const diagram = parseDiagram(raw.diagram) ?? undefined
+  const examples = normalizeExamples(raw.examples, diagram?.type)
+  const steps = normalizeSteps(raw.steps)
+  const takeaways = list(raw.takeaways).filter(isText)
+  const quiz = normalizeQuiz(raw.quiz, slug)
   return {
     slug,
-    title: typeof topic.title === 'string' ? topic.title : requestedTopic,
-    category: typeof topic.category === 'string' ? topic.category : 'Explore',
-    description: typeof topic.description === 'string' ? topic.description : `A clear introduction to ${requestedTopic}.`,
-    readingTime: typeof topic.readingTime === 'number' ? topic.readingTime : 5,
-    color: typeof topic.color === 'string' ? topic.color : 'mint',
-    icon: typeof topic.icon === 'string' ? topic.icon : 'sparkles',
-    visualization: safeVisualization,
-    explanation: typeof topic.explanation === 'string' ? topic.explanation : `${requestedTopic} is easier to understand when you start with the main idea and connect it to a concrete example.`,
-    intermediate: typeof topic.intermediate === 'string' ? topic.intermediate : undefined,
-    advanced: typeof topic.advanced === 'string' ? topic.advanced : undefined,
-    learningLevel: ['Beginner', 'Intermediate', 'Advanced'].includes(level) ? level : 'Beginner',
-    learningIntent: ['overview', 'process', 'reason', 'compare', 'example'].includes(intent) ? intent : 'overview',
-    analogy: typeof topic.analogy === 'string' ? topic.analogy : `Compare ${requestedTopic} with a familiar system, then notice how the smaller parts work together.`,
-    story: typeof topic.story === 'string' ? topic.story : undefined,
-    diagram: diagram ?? undefined,
-    steps,
+    title: textOr(raw.title, topic),
+    category: textOr(raw.category, 'Explore'),
+    description: textOr(raw.description, `A clear introduction to ${topic}.`),
+    readingTime: typeof raw.readingTime === 'number' ? raw.readingTime : 5,
+    explanation: textOr(raw.explanation, `${topic} is easier to understand when you start with the main idea and connect it to a concrete example.`),
+    intermediate: textOr(raw.intermediate, undefined),
+    advanced: textOr(raw.advanced, undefined),
+    story: textOr(raw.story, undefined),
+    diagram,
+    steps: steps.length ? steps : [`Identify the main question that ${topic} helps answer.`],
     examples: examples.map((example) => example.text),
     exampleDiagrams: examples.map((example) => example.diagram),
-    takeaways: Array.isArray(topic.takeaways) && topic.takeaways.some((takeaway) => typeof takeaway === 'string')
-      ? topic.takeaways.filter((takeaway): takeaway is string => typeof takeaway === 'string')
-      : [`Understand the central idea of ${requestedTopic} before memorizing details.`],
-    quiz,
-    related: Array.isArray(topic.related) ? topic.related.filter((item): item is string => typeof item === 'string') : [],
+    takeaways: takeaways.length ? takeaways : [`Understand the central idea of ${topic} before memorizing details.`],
+    quiz: quiz.length ? quiz : [{
+      id: `${slug}-q1`,
+      prompt: `What is a helpful first step for understanding ${topic}?`,
+      options: ['Start with the main idea', 'Memorize every detail first'],
+      answer: 0,
+      explanation: 'A clear big-picture model gives the smaller details somewhere to fit.',
+      kind: 'multiple-choice',
+    }],
+    related: list(raw.related).filter(isText),
   }
 }
 
 const wait = (milliseconds: number) => new Promise((done) => setTimeout(done, milliseconds))
 
-async function askGemini(prompt: string, apiKey: string): Promise<Record<string, unknown>> {
+async function askGemini(prompt: string, apiKey: string): Promise<Raw> {
   const maxAttempts = 4
   for (let attempt = 1; ; attempt += 1) {
     const response = await fetch(
@@ -161,7 +106,7 @@ async function askGemini(prompt: string, apiKey: string): Promise<Record<string,
       const text = result.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim()
       if (!text) throw new Error('Gemini returned an empty result')
       try {
-        return JSON.parse(text) as Record<string, unknown>
+        return JSON.parse(text) as Raw
       } catch (error) {
         // Now and then the reply isn't valid JSON, usually because of a formula. Another try fixes it.
         if (attempt < maxAttempts) continue
@@ -179,13 +124,11 @@ async function askGemini(prompt: string, apiKey: string): Promise<Record<string,
   }
 }
 
-export interface LessonRequest { topic: string; slug: string; level: string; intent: string }
-
 /**
  * Writes one lesson with Gemini and returns it checked and ready to display.
  * `used` lists the main diagrams of this topic's other levels, so each level shows something new.
  */
-export async function generateLesson(request: LessonRequest, apiKey: string, used: UsedDiagram[] = []) {
+export async function generateLesson(request: LessonRequest, apiKey: string, used: UsedDiagram[]) {
   const prompt = buildLessonPrompt(request, used)
   let generated = await askGemini(prompt, apiKey)
   const diagram = parseDiagram(generated.diagram)
@@ -200,5 +143,5 @@ export async function generateLesson(request: LessonRequest, apiKey: string, use
     ...['steps', 'examples', 'takeaways', 'quiz', 'related'].filter((field) => !Array.isArray(generated[field])),
   ]
   if (missing.length) throw new Error(`Gemini returned an incomplete lesson (missing: ${missing.join(', ')})`)
-  return normalizeGeneratedTopic(generated, request.slug, request.topic, request.level, request.intent)
+  return normalizeLesson(generated, request)
 }

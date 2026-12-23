@@ -1,6 +1,7 @@
-import type { LearningTopic } from '../types/learning'
+import type { LearningTopic, TopicSummary } from '../types/learning.ts'
 
-export const topics: LearningTopic[] = [
+/** Built-in lessons featured on the home page. */
+export const topics: (LearningTopic & TopicSummary)[] = [
   {
     slug: 'how-the-internet-works',
     title: 'How the internet works',
@@ -9,11 +10,9 @@ export const topics: LearningTopic[] = [
     readingTime: 6,
     color: 'mint',
     icon: 'globe',
-    visualization: 'http',
     explanation: 'The internet is a huge network of connected computers. When you visit a website, your device asks another computer (a server) for the page. That server sends the page back, and your browser puts it together for you.',
     intermediate: 'The internet is a global network that moves data between devices using shared rules. Your browser looks up a domain name, opens a connection to the server, sends an HTTP request, and renders the response it receives.',
     advanced: 'The internet is a packet-switched network of autonomous systems. DNS resolves names to IP addresses, transport protocols establish reliable or low-latency flows, and application protocols such as HTTP exchange representations over that transport.',
-    analogy: 'Think of the internet like a postal service. Your browser writes a letter with the website address, routers act like sorting offices, and the server sends a reply envelope back to your home.',
     steps: [
       'You type a website address. Your browser asks a directory (DNS) where that site lives.',
       'Your device sends a small request across connected networks to the right server.',
@@ -44,11 +43,9 @@ export const topics: LearningTopic[] = [
     readingTime: 7,
     color: 'lavender',
     icon: 'brain',
-    visualization: 'neural',
     explanation: 'Machine learning is a way to teach computers by showing them examples. Instead of writing every rule by hand, we give the computer lots of examples and let it find patterns it can use to make a useful guess.',
     intermediate: 'A machine-learning model finds statistical patterns in training data and uses them to make predictions on new inputs. During training, the model adjusts its internal parameters to reduce the difference between its predictions and known answers.',
     advanced: 'Machine learning optimizes a parameterized function over an empirical objective, typically using gradient-based methods. Generalization depends on data distribution, model capacity, regularization, and the optimization procedure.',
-    analogy: 'Imagine learning to recognize ripe fruit. After seeing many examples and hearing which ones are ripe, you notice clues like color and softness. A model does something similar, but with numbers and far more examples.',
     steps: [
       'Gather examples that show the patterns you want the computer to learn.',
       'Show examples to a model and let it make an initial guess.',
@@ -79,11 +76,9 @@ export const topics: LearningTopic[] = [
     readingTime: 5,
     color: 'peach',
     icon: 'binary',
-    visualization: 'binary',
     explanation: 'Binary search finds something in an ordered list by checking the middle first. If the thing you want is smaller, you ignore the right half. If it is larger, you ignore the left half. Each check cuts the possibilities in half.',
     intermediate: 'Binary search locates a target in a sorted collection by comparing it to the midpoint and discarding the half that cannot contain the answer. Its time grows logarithmically: doubling the list adds only one extra comparison.',
     advanced: 'Binary search maintains a shrinking interval over a monotonic search space. Each iteration halves the interval, giving O(log n) comparisons, provided the ordering invariant is preserved.',
-    analogy: 'It is like finding a word in a dictionary. You do not read every page from the beginning; you open near the middle and choose which half to search next.',
     steps: ['Start with the full sorted list.', 'Check the item in the middle.', 'Keep only the half where the target could still be.', 'Repeat until you find the target or have no items left.'],
     examples: [
       'Finding a name in an alphabetized contact list.',
@@ -109,11 +104,9 @@ export const topics: LearningTopic[] = [
     readingTime: 6,
     color: 'blue',
     icon: 'sun',
-    visualization: 'solar',
     explanation: 'Our solar system is the Sun and everything that travels around it. The Sun is a star, and its gravity keeps planets, moons, and smaller objects moving along paths called orbits.',
     intermediate: 'The Sun holds more than 99% of the solar system’s mass, so its gravity dominates everything around it. Gravity weakens with distance, which means planets closer to the Sun must move faster to stay in orbit, while distant planets travel slowly along much longer paths.',
     advanced: 'Planetary motion is well approximated by two-body Keplerian orbits. Each orbit is an ellipse with the Sun near one focus, the line to the Sun sweeps equal areas in equal times, and the square of the period scales with the cube of the semi-major axis. Mutual perturbations and general relativity add small corrections, such as Mercury’s perihelion precession.',
-    analogy: 'Picture a heavy ball in the middle of a stretched blanket. Smaller balls roll around it. The Sun is like the heavy ball: its pull guides the paths of the planets.',
     steps: ['The Sun formed at the center and holds most of the solar system’s mass.', 'Gravity pulls planets toward the Sun.', 'A planet’s forward motion keeps it from falling straight inward.', 'Together, these motions make a repeating orbit.'],
     examples: [
       'Earth takes about one year to orbit the Sun.',
@@ -134,3 +127,8 @@ export const topics: LearningTopic[] = [
 ]
 
 export const categories = ['Science', 'Technology', 'Programming', 'Mathematics', 'Business & Finance', 'History', 'Engineering', 'Psychology']
+
+/** The card for a topic the learner has opened or saved, which may not be a featured one. */
+export function topicSummary(slug: string, title: string, description: string): TopicSummary {
+  return topics.find((topic) => topic.slug === slug) ?? { slug, title, description, category: 'Explore', readingTime: 5, color: 'mint', icon: 'sparkles' }
+}

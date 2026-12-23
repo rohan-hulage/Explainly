@@ -48,8 +48,10 @@ function Arrow({ x1, y1, x2, y2, color, width = 2.5 }: { x1: number; y1: number;
   )
 }
 
+const transformRow = (narrow: boolean) => (narrow ? 74 : 62)
+
 function Transform({ d, v }: Props<'transform'>) {
-  const rowHeight = v.narrow ? 74 : 62
+  const rowHeight = transformRow(v.narrow)
   const left = v.narrow ? 12 : 138
   const room = v.width - left - 12
   return d.stages.map((stage, row) => {
@@ -100,12 +102,11 @@ function Cycle({ d, v }: Props<'cycle'>) {
         const from = at(index + 0.13)
         const to = at(index + 0.87)
         const lit = v.state(index) !== 'idle'
-        const tip = at(index + 0.87)
         const turn = ((index + 0.87) / count) * 360
         return (
           <motion.g key={index} initial={false} animate={{ opacity: lit ? 1 : 0.3 }}>
             <path d={`M${from.x} ${from.y}A${radius} ${radius} 0 0 1 ${to.x} ${to.y}`} fill="none" stroke={lit ? 'var(--d1)' : 'var(--line-strong)'} strokeWidth={2.5} />
-            <polygon points="-5,-5 5,0 -5,5" fill={lit ? 'var(--d1)' : 'var(--line-strong)'} transform={`translate(${tip.x} ${tip.y}) rotate(${turn})`} />
+            <polygon points="-5,-5 5,0 -5,5" fill={lit ? 'var(--d1)' : 'var(--line-strong)'} transform={`translate(${to.x} ${to.y}) rotate(${turn})`} />
           </motion.g>
         )
       })}
@@ -118,22 +119,16 @@ function Cycle({ d, v }: Props<'cycle'>) {
       </g>
       {d.items.map((item, index) => {
         const point = at(index, radius + 22)
-        const corner = v.narrow && Math.abs(point.cos) > 0.3
-        if (corner) {
-          // Phones have little room beside the ring, so these labels go above or below it.
-          return (
-            <motion.g key={item} initial={false} animate={fade(v.state(index), 0.4)}>
-              <circle cx={at(index).x} cy={at(index).y} r={4.5} fill="var(--ink)" />
-              <Label x={cx + Math.sign(point.cos) * (v.width / 4)} y={point.y + (point.sin < -0.3 ? -16 : 20)} width={v.width / 2 - 14} bold={v.state(index) === 'active'} halo>{item}</Label>
-            </motion.g>
-          )
-        }
         const side = Math.abs(point.cos) > 0.3
         const width = side ? v.width / 2 - radius * Math.abs(point.cos) - 30 : 170
+        const bold = v.state(index) === 'active'
         return (
           <motion.g key={item} initial={false} animate={fade(v.state(index), 0.4)}>
             <circle cx={at(index).x} cy={at(index).y} r={4.5} fill="var(--ink)" />
-            <Label x={point.x} y={point.y + (side ? 0 : point.sin * 6)} width={width} anchor={side ? (point.cos > 0 ? 'start' : 'end') : 'middle'} bold={v.state(index) === 'active'}>{item}</Label>
+            {/* Phones have little room beside the ring, so side labels go above or below it. */}
+            {side && v.narrow
+              ? <Label x={cx + Math.sign(point.cos) * (v.width / 4)} y={point.y + (point.sin < -0.3 ? -16 : 20)} width={v.width / 2 - 14} bold={bold} halo>{item}</Label>
+              : <Label x={point.x} y={point.y + (side ? 0 : point.sin * 6)} width={width} anchor={side ? (point.cos > 0 ? 'start' : 'end') : 'middle'} bold={bold}>{item}</Label>}
           </motion.g>
         )
       })}
@@ -588,13 +583,16 @@ function Reaction({ d, v }: Props<'reaction'>) {
   )
 }
 
-function Sort({ d, v }: Props<'sort'>) {
-  const slot = (v.width - 24) / d.buckets.length
-  const per = v.narrow ? 3 : 5
-  const rows = Math.ceil(d.items.length / per)
-  const floor = rows * 38 + 24
+/** Items wait in rows of `per` above the buckets, which start at `floor` and are `depth` deep. */
+function sortLayout(d: DiagramOf<'sort'>, narrow: boolean) {
+  const per = narrow ? 3 : 5
   const deepest = Math.max(...d.buckets.map((_, bucket) => d.items.filter((item) => item.bucket === bucket).length))
-  const depth = deepest * 32 + 16
+  return { per, floor: Math.ceil(d.items.length / per) * 38 + 24, depth: deepest * 32 + 16 }
+}
+
+function Sort({ d, v }: Props<'sort'>) {
+  const { per, floor, depth } = sortLayout(d, v.narrow)
+  const slot = (v.width - 24) / d.buckets.length
   const chip = Math.min(130, slot - 22, (v.width - 24) / per - 6)
   return (
     <>
@@ -653,7 +651,7 @@ function Share({ d, v }: Props<'share'>) {
 
 function draw(d: DiagramData, v: View): { height: number; art: ReactNode } {
   switch (d.type) {
-    case 'transform': return { height: 14 + d.stages.length * (v.narrow ? 74 : 62), art: <Transform d={d} v={v} /> }
+    case 'transform': return { height: 14 + d.stages.length * transformRow(v.narrow), art: <Transform d={d} v={v} /> }
     case 'cycle': return { height: 300, art: <Cycle d={d} v={v} /> }
     case 'map': return { height: 300, art: <MapDiagram d={d} v={v} /> }
     case 'graph': return { height: 294, art: <Graph d={d} v={v} /> }
@@ -668,9 +666,8 @@ function draw(d: DiagramData, v: View): { height: number; art: ReactNode } {
     case 'forces': return { height: 290, art: <Forces d={d} v={v} /> }
     case 'reaction': return { height: reactionHeight(d), art: <Reaction d={d} v={v} /> }
     case 'sort': {
-      const rows = Math.ceil(d.items.length / (v.narrow ? 3 : 5))
-      const deepest = Math.max(...d.buckets.map((_, bucket) => d.items.filter((item) => item.bucket === bucket).length))
-      return { height: rows * 38 + 24 + deepest * 32 + 62, art: <Sort d={d} v={v} /> }
+      const { floor, depth } = sortLayout(d, v.narrow)
+      return { height: floor + depth + 46, art: <Sort d={d} v={v} /> }
     }
     case 'share': return { height: Math.max(v.narrow ? 170 : 240, d.parts.length * 46 + 20), art: <Share d={d} v={v} /> }
   }

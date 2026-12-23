@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { persist } from 'zustand/middleware'
 import type { TopicHistory } from '../types/learning'
 
 interface LearningState {
@@ -43,17 +43,6 @@ export const useLearningStore = create<LearningState>()(
       })),
       toggleTheme: () => set((state) => ({ darkMode: !state.darkMode })),
     }),
-    {
-      name: 'explainly-library',
-      storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({
-        bookmarks: state.bookmarks,
-        history: state.history,
-        darkMode: state.darkMode,
-        totalPoints: state.totalPoints,
-        correctAnswers: state.correctAnswers,
-        quizAwards: state.quizAwards,
-      }),
-    },
+    { name: 'explainly-library' },
   ),
 )

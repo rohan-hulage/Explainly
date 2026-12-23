@@ -1,7 +1,7 @@
 import type { Diagram } from '../lib/diagrams.ts'
 
-export type VisualizationKind = 'http' | 'tcpip' | 'neural' | 'binary' | 'solar' | 'tokenization' | 'pcf' | 'spfx' | 'generic'
-export type Difficulty = 'Beginner' | 'Intermediate' | 'Advanced'
+export const difficulties = ['Beginner', 'Intermediate', 'Advanced'] as const
+export type Difficulty = (typeof difficulties)[number]
 export type ExplanationLength = 'Short' | 'Detailed'
 
 export interface QuizQuestion {
@@ -13,27 +13,30 @@ export interface QuizQuestion {
   kind: 'multiple-choice' | 'true-false' | 'scenario'
 }
 
-export interface LearningTopic {
+interface TopicInfo {
   slug: string
   title: string
   category: string
   description: string
   readingTime: number
-  color: string
-  icon: string
-  visualization: VisualizationKind
+}
+
+/** What a topic card shows. */
+export interface TopicSummary extends TopicInfo {
+  color: 'mint' | 'lavender' | 'peach' | 'blue'
+  icon: 'globe' | 'brain' | 'binary' | 'sun' | 'sparkles'
+}
+
+export interface LearningTopic extends TopicInfo {
   explanation: string
-  analogy: string
+  intermediate?: string
+  advanced?: string
   story?: string
   steps: string[]
   examples: string[]
   takeaways: string[]
   quiz: QuizQuestion[]
   related: string[]
-  intermediate?: string
-  advanced?: string
-  learningLevel?: Difficulty
-  learningIntent?: 'overview' | 'process' | 'reason' | 'compare' | 'example'
   diagram?: Diagram
   /** Lines up with `examples`; null where words are enough. */
   exampleDiagrams?: (Diagram | null)[]
@@ -42,5 +45,4 @@ export interface LearningTopic {
 export interface TopicHistory {
   slug: string
   title: string
-  visitedAt: number
 }

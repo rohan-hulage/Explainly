@@ -45,7 +45,7 @@ export function createSite(directory: string) {
       response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found')
       return
     }
-    const zipped = file.gzip && /\bgzip\b/.test(String(request.headers['accept-encoding'] ?? ''))
+    const zipped = /\bgzip\b/.test(String(request.headers['accept-encoding'])) ? file.gzip : null
     const headers = {
       'Content-Type': file.type,
       // Built assets have a unique name per version, so browsers can keep them.
@@ -57,7 +57,7 @@ export function createSite(directory: string) {
       response.writeHead(304, headers).end()
       return
     }
-    const body = zipped && file.gzip ? file.gzip : file.body
+    const body = zipped ?? file.body
     response.writeHead(200, { ...headers, 'Content-Length': body.length, ...(zipped ? { 'Content-Encoding': 'gzip' } : {}) })
     response.end(request.method === 'HEAD' ? undefined : body)
   }

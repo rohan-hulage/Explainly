@@ -1,25 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronDown, Copy, Lightbulb, LoaderCircle, RefreshCw, Sparkles, WandSparkles } from 'lucide-react'
-import { getLearningTopic } from '../services/ai/mockAI'
+import { getLearningTopic } from '../lib/getLearningTopic'
+import { topicPath } from '../lib/slug'
 import { useLearningStore } from '../store/useLearningStore'
-import type { Difficulty, ExplanationLength, LearningTopic } from '../types/learning'
+import { difficulties, type Difficulty, type ExplanationLength, type LearningTopic, type QuizQuestion } from '../types/learning'
 import { Diagram } from '../components/Diagram'
 import { builtInDiagrams } from '../data/diagrams'
 import { levelExamples } from '../data/levelExamples'
 
-const difficulties: Difficulty[] = ['Beginner', 'Intermediate', 'Advanced']
+const questionKinds = { 'true-false': 'True or false', scenario: 'A quick scenario', 'multiple-choice': 'Choose one' }
 
 function Quiz({ topic }: { topic: LearningTopic }) {
   const [answers, setAnswers] = useState<Record<string, number>>({})
   const recordCorrectAnswer = useLearningStore((state) => state.recordCorrectAnswer)
-  function answerQuestion(questionId: string, optionIndex: number) {
-    const question = topic.quiz.find((item) => item.id === questionId)
-    setAnswers((current) => ({ ...current, [questionId]: optionIndex }))
-    if (question && optionIndex === question.answer) {
-      recordCorrectAnswer(topic.slug, questionId)
-    }
+  function answerQuestion(question: QuizQuestion, optionIndex: number) {
+    setAnswers((current) => ({ ...current, [question.id]: optionIndex }))
+    if (optionIndex === question.answer) recordCorrectAnswer(topic.slug, question.id)
   }
 
   return (
@@ -28,9 +26,9 @@ function Quiz({ topic }: { topic: LearningTopic }) {
         const selected = answers[question.id]
         return (
           <div key={question.id} className="rounded-2xl border border-line bg-paper/50 p-4 md:p-5">
-            <div className="mb-3 flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-[.12em] text-muted">Question {index + 1} · {question.kind === 'true-false' ? 'True or false' : question.kind === 'scenario' ? 'A quick scenario' : 'Choose one'}</span>{selected !== undefined && <span className={`text-[10px] font-bold ${selected === question.answer ? 'text-[#3e8b52]' : 'text-[#bd635c]'}`}>{selected === question.answer ? 'You got it' : 'Not quite'}</span>}</div>
+            <div className="mb-3 flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-[.12em] text-muted">Question {index + 1} · {questionKinds[question.kind]}</span>{selected !== undefined && <span className={`text-[10px] font-bold ${selected === question.answer ? 'text-[#3e8b52]' : 'text-[#bd635c]'}`}>{selected === question.answer ? 'You got it' : 'Not quite'}</span>}</div>
             <h4 className="mb-4 text-[14px] font-bold leading-relaxed">{question.prompt}</h4>
-            <div className="space-y-2">{question.options.map((option, optionIndex) => <button key={option} disabled={selected !== undefined} onClick={() => answerQuestion(question.id, optionIndex)} className={`quiz-option text-[12px] ${selected !== undefined && optionIndex === question.answer ? 'correct' : selected === optionIndex ? 'incorrect' : ''}`}><span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[9px] font-bold">{String.fromCharCode(65 + optionIndex)}</span><span>{option}</span></button>)}</div>
+            <div className="space-y-2">{question.options.map((option, optionIndex) => <button key={option} disabled={selected !== undefined} onClick={() => answerQuestion(question, optionIndex)} className={`quiz-option text-[12px] ${selected !== undefined && optionIndex === question.answer ? 'correct' : selected === optionIndex ? 'incorrect' : ''}`}><span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[9px] font-bold">{String.fromCharCode(65 + optionIndex)}</span><span>{option}</span></button>)}</div>
             {selected !== undefined && <p className={`mt-3 rounded-lg px-3 py-2 text-[11px] leading-relaxed ${selected === question.answer ? 'bg-[#eff7ef] text-[#366643] dark:bg-[#243a2a] dark:text-[#b7e0c0]' : 'bg-[#fff2ef] text-[#8c4d45] dark:bg-[#3a2826] dark:text-[#f2b5ae]'}`}>{question.explanation}</p>}
           </div>
         )
@@ -51,7 +49,7 @@ export function LearnPage() {
   const [levelError, setLevelError] = useState<{ request: string; level: Difficulty; message: string } | null>(null)
   const loadedRef = useRef<{ slug: string; level: Difficulty; intent: string } | null>(null)
   const [notice, setNotice] = useState('')
-  const initialLevel = difficulties.includes(requestedLevel as Difficulty) ? requestedLevel as Difficulty : 'Beginner'
+  const initialLevel = difficulties.find((level) => level === requestedLevel) ?? 'Beginner'
   const [difficultyState, setDifficultyState] = useState<{ request: string; value: Difficulty }>({ request: '', value: initialLevel })
   const [length, setLength] = useState<ExplanationLength>('Detailed')
   const [exampleIndex, setExampleIndex] = useState(0)
@@ -72,7 +70,7 @@ export function LearnPage() {
       if (!active) return
       loadedRef.current = { slug, level: difficulty, intent: searchIntent }
       setTopicResult({ request: slug, level: difficulty, topic: result })
-      addHistory({ slug: result.slug, title: result.title, visitedAt: Date.now() })
+      addHistory({ slug: result.slug, title: result.title })
     }).catch((reason: unknown) => {
       if (!active) return
       const message = reason instanceof Error ? reason.message : 'We could not load this topic. Please try again.'
@@ -88,18 +86,18 @@ export function LearnPage() {
     return () => { active = false }
   }, [slug, addHistory, difficulty, searchIntent])
 
-  const explanation = useMemo(() => {
-    if (!topic) return ''
-    const text = difficulty === 'Advanced' ? topic.advanced ?? topic.explanation : difficulty === 'Intermediate' ? topic.intermediate ?? topic.explanation : topic.explanation
-    if (length === 'Detailed') return text
-    const sentence = text.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ')
-    return sentence || text
-  }, [difficulty, length, topic])
+  if (!topic) return (
+    <main className="page-container flex min-h-[70vh] items-center justify-center">
+      {error ? <div className="max-w-sm text-center"><div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fff0ee] text-[#bc625c]"><Sparkles size={20} /></div><h1 className="text-lg font-bold">We couldn’t open that topic</h1><p className="mt-2 text-sm text-muted">{error}</p><button className="primary-button mt-5" onClick={() => navigate('/')}>Back to explore</button></div> : <div className="flex flex-col items-center gap-4 text-center"><LoaderCircle className="animate-spin text-forest" size={26} /><p className="text-sm font-semibold">Finding a clearer way to explain it…</p><div className="h-2 w-48 overflow-hidden rounded-full bg-[#e8eee8]"><motion.div className="h-full rounded-full bg-forest" animate={{ x: [-110, 190] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }} /></div><p className="text-[11px] text-muted">Putting the ideas together</p></div>}
+    </main>
+  )
 
-  async function copyExplanation() {
-    if (!topic) return
+  const levelText = { Beginner: topic.explanation, Intermediate: topic.intermediate, Advanced: topic.advanced }[difficulty] ?? topic.explanation
+  const explanation = length === 'Detailed' ? levelText : levelText.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ')
+
+  async function copyExplanation(title: string) {
     try {
-      await navigator.clipboard.writeText(`${topic.title}\n\n${explanation}`)
+      await navigator.clipboard.writeText(`${title}\n\n${explanation}`)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1800)
     } catch {
@@ -107,12 +105,6 @@ export function LearnPage() {
       window.setTimeout(() => setNotice(''), 3500)
     }
   }
-
-  if (!topic) return (
-    <main className="page-container flex min-h-[70vh] items-center justify-center">
-      {error ? <div className="max-w-sm text-center"><div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fff0ee] text-[#bc625c]"><Sparkles size={20} /></div><h1 className="text-lg font-bold">We couldn’t open that topic</h1><p className="mt-2 text-sm text-muted">{error}</p><button className="primary-button mt-5" onClick={() => navigate('/')}>Back to explore</button></div> : <div className="flex flex-col items-center gap-4 text-center"><LoaderCircle className="animate-spin text-forest" size={26} /><p className="text-sm font-semibold">Finding a clearer way to explain it…</p><div className="h-2 w-48 overflow-hidden rounded-full bg-[#e8eee8]"><motion.div className="h-full rounded-full bg-forest" animate={{ x: [-110, 190] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }} /></div><p className="text-[11px] text-muted">Putting the ideas together</p></div>}
-    </main>
-  )
 
   function chooseLevel(level: Difficulty) {
     setLevelError(null)
@@ -166,9 +158,9 @@ export function LearnPage() {
 
           <div className="space-y-6">
             <section id="simple" className="scroll-mt-36 md:scroll-mt-24 card-surface soft-shadow rounded-[20px] p-5 md:p-7">
-              <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-green-soft text-forest"><Sparkles size={17} /></span><div><h2 className="text-[16px] font-bold">The simple version</h2></div></div><button onClick={copyExplanation} className="icon-button !h-9 !w-9" aria-label="Copy explanation">{copied ? <Check size={15} className="text-forest" /> : <Copy size={15} />}</button></div>
+              <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-green-soft text-forest"><Sparkles size={17} /></span><h2 className="text-[16px] font-bold">The simple version</h2></div><button onClick={() => copyExplanation(topic.title)} className="icon-button !h-9 !w-9" aria-label="Copy explanation">{copied ? <Check size={15} className="text-forest" /> : <Copy size={15} />}</button></div>
               <p className="lesson-copy">{explanation}</p>
-              {diagram && <Diagram key={`main-${topicResult?.level}`} diagram={diagram} />}
+              {diagram && <Diagram key={`main-${shownLevel}`} diagram={diagram} />}
             </section>
 
             {exampleCount > 0 && (
@@ -184,13 +176,13 @@ export function LearnPage() {
                   )}
                 </div>
                 <p className="lesson-copy">{examples[example].text}</p>
-                {exampleDiagram && <Diagram key={`example-${topicResult?.level}-${example}`} diagram={exampleDiagram} />}
+                {exampleDiagram && <Diagram key={`example-${shownLevel}-${example}`} diagram={exampleDiagram} />}
               </section>
             )}
 
             {topic.story && (
               <section className="card-surface rounded-[20px] p-5 md:p-7">
-                <div className="mb-4 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf1ff] text-[#6d76ad]"><Sparkles size={17} /></span><div><h2 className="text-[16px] font-bold">A story to make it stick</h2></div></div>
+                <div className="mb-4 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf1ff] text-[#6d76ad]"><Sparkles size={17} /></span><h2 className="text-[16px] font-bold">A story to make it stick</h2></div>
                 <p className="lesson-copy">{topic.story}</p>
               </section>
             )}
@@ -212,7 +204,7 @@ export function LearnPage() {
 
             <section className="card-surface rounded-[20px] p-5 md:p-7">
               <div className="mb-4"><p className="eyebrow mb-1">Keep your curiosity going</p><h2 className="text-[16px] font-bold">You might also like</h2></div>
-              <div className="flex flex-wrap gap-2">{topic.related.map((related) => <button key={related} onClick={() => navigate(`/learn/${related.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`)} className="flex items-center gap-1.5 rounded-full border border-line px-3 py-2 text-[11px] font-semibold text-muted transition hover:border-[#b8ceb9] hover:text-forest">{related}<ArrowRight size={12} /></button>)}</div>
+              <div className="flex flex-wrap gap-2">{topic.related.map((related) => <button key={related} onClick={() => navigate(topicPath(related))} className="flex items-center gap-1.5 rounded-full border border-line px-3 py-2 text-[11px] font-semibold text-muted transition hover:border-[#b8ceb9] hover:text-forest">{related}<ArrowRight size={12} /></button>)}</div>
             </section>
           </div>
         </div>
