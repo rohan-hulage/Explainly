@@ -11,7 +11,7 @@ import { createLimiter, type LimitOptions } from './limits.ts'
 import { intents, type LessonRequest, type UsedDiagram } from './prompts.ts'
 
 /** Raise this when the lesson format changes, so older saved lessons are created again. */
-const CACHE_VERSION = 'v13'
+const CACHE_VERSION = 'v14'
 const MAX_BODY_BYTES = 4096
 const MAX_TOPIC_LENGTH = 120
 

@@ -14,6 +14,7 @@ const realFetch = globalThis.fetch
 const diagram = { type: 'cycle', items: ['Rise', 'Cool', 'Fall'], beats: [{ text: 'Vapour rises.', focus: [0] }] }
 const lesson = { title: 'Rain', explanation: 'Water falls.', diagram, steps: ['One'], examples: [{ text: 'A foggy mirror', diagram }], takeaways: ['T'], quiz: [], related: [] }
 const graph = { type: 'graph', xLabel: 'Height', yLabel: 'Heat', points: [{ x: 0, y: 90 }, { x: 50, y: 40 }, { x: 100, y: 5 }], beats: [{ text: 'It cools.', focus: [0] }] }
+const redrawn = (...diagrams: unknown[]) => ({ diagrams: diagrams.map((diagram, index) => ({ index, text: `Redrawn ${index}`, diagram })) })
 
 let cacheDirectory = ''
 let prompts: string[] = []
@@ -67,7 +68,7 @@ test('creates a lesson once, then serves the saved copy', async () => {
   assert.deepEqual(body.examples, ['A foggy mirror'])
   assert.deepEqual(await (await post({ topic: 'How does rain form?' })).json(), body)
   assert.equal(prompts.length, 1)
-  assert.deepEqual(await readdir(cacheDirectory), ['v13-how-does-rain-form-beginner-overview.json'])
+  assert.deepEqual(await readdir(cacheDirectory), ['v14-how-does-rain-form-beginner-overview.json'])
 })
 
 test('shares one Gemini request between people asking at the same time', async () => {
@@ -123,7 +124,7 @@ test('keeps hidden instructions and file paths out of prompts and saved files', 
   assert.equal(reply.status, 200)
   assert.ok(prompts[0].includes('learning guide about \\"rain b\\"'))
   assert.ok(!prompts[0].includes('说谎'))
-  assert.deepEqual(await readdir(cacheDirectory), ['v13-rain--b-beginner-overview.json'])
+  assert.deepEqual(await readdir(cacheDirectory), ['v14-rain--b-beginner-overview.json'])
 })
 
 test('rejects bad requests without calling Gemini', async () => {
@@ -157,11 +158,22 @@ test('retries when Gemini is briefly overloaded', async () => {
   assert.equal(calls, 2)
 })
 
+test('waits as long as Gemini asks when the minute limit is reached', async () => {
+  let calls = 0
+  gemini = () => (++calls === 1 ? Response.json({ error: { details: [{ retryDelay: '0s' }] } }, { status: 429 }) : answer(lesson))
+  const post = await start()
+  assert.equal((await post({ topic: 'rain' })).status, 200)
+  assert.equal(calls, 2)
+  gemini = () => { calls += 1; return Response.json({ error: { details: [{ retryDelay: '3600s' }] } }, { status: 429 }) }
+  assert.equal((await post({ topic: 'snow' })).status, 503)
+  assert.equal(calls, 3)
+})
+
 test('gives each level a different diagram', async () => {
   const post = await start()
   await post({ topic: 'rain' })
   // The first reply repeats the Beginner diagram, so the server should ask again.
-  gemini = () => answer(prompts.length === 2 ? lesson : { ...lesson, diagram: graph })
+  gemini = () => answer(prompts.length === 2 ? lesson : redrawn(graph))
   const advanced = await (await post({ topic: 'rain', level: 'Advanced' })).json() as { diagram: { type: string } }
   assert.equal(advanced.diagram.type, 'graph')
   assert.equal(prompts.length, 3)
@@ -169,12 +181,12 @@ test('gives each level a different diagram', async () => {
   assert.ok(!prompts[0].includes('already taken'))
 })
 
-type Saved = { diagram?: { type: string }; exampleDiagrams: unknown[] }
+type Saved = { diagram?: { type: string }; examples: string[]; exampleDiagrams: unknown[] }
 const falseMain = { reviews: [{ diagram: 0, conflict: 'Rain does not rise.', verdict: 'false' }] }
 
 test('redraws a main diagram that fails the fact check', async () => {
   reviews = [falseMain]
-  gemini = () => answer(prompts.length === 1 ? lesson : { ...lesson, diagram: graph })
+  gemini = () => answer(prompts.length === 1 ? lesson : redrawn(graph))
   const body = await (await (await start())({ topic: 'rain' })).json() as Saved
   assert.equal(body.diagram?.type, 'graph')
   assert.ok(prompts[1].includes('Rain does not rise.'))
@@ -183,19 +195,39 @@ test('redraws a main diagram that fails the fact check', async () => {
 
 test('leaves the main diagram out if it is false twice', async () => {
   reviews = [falseMain, falseMain]
+  gemini = () => answer(prompts.length === 1 ? lesson : redrawn(graph))
   const reply = await (await start())({ topic: 'rain' })
   assert.equal(reply.status, 200)
   assert.equal((await reply.json() as Saved).diagram, undefined)
   assert.equal(prompts.length, 2)
 })
 
-test('drops only the example diagram that is false, even without the wrapper', async () => {
-  reviews = [[{ diagram: 1, conflict: 'No.', verdict: 'false' }]]
-  gemini = () => answer({ ...lesson, examples: [{ text: 'A hill', diagram: graph }] })
+test('redraws every example that has a missing or false diagram', async () => {
+  reviews = [[{ diagram: 1, conflict: 'Hills differ.', verdict: 'false' }]]
+  gemini = () => answer(prompts.length === 1
+    ? { ...lesson, examples: [{ text: 'A hill', diagram: graph }, { text: 'A mirror', diagram }, { text: 'A kettle', diagram: null }, 'A lake'] }
+    : redrawn(graph, graph, graph))
   const body = await (await (await start())({ topic: 'rain' })).json() as Saved
+  assert.deepEqual(body.examples, ['Redrawn 0', 'A mirror', 'Redrawn 1', 'Redrawn 2'])
+  assert.ok(body.exampleDiagrams.every(Boolean))
   assert.equal(body.diagram?.type, 'cycle')
-  assert.deepEqual(body.exampleDiagrams, [null])
-  assert.equal(prompts.length, 1)
+  assert.ok(prompts[1].includes('Hills differ.'))
+  assert.equal(prompts.length, 2)
+})
+
+test('leaves out an example that still has no diagram, but never all of them', async () => {
+  gemini = () => answer(prompts.length % 2 ? { ...lesson, examples: [{ text: 'A mirror', diagram }, 'A lake'] } : { diagrams: [] })
+  const post = await start()
+  assert.deepEqual((await (await post({ topic: 'rain' })).json() as Saved).examples, ['A mirror'])
+  gemini = () => answer(prompts.length % 2 ? { ...lesson, examples: ['A lake'] } : { diagrams: [] })
+  assert.deepEqual((await (await post({ topic: 'snow' })).json() as Saved).examples, ['A lake'])
+})
+
+test('keeps the lesson when redrawing fails', async () => {
+  gemini = () => (prompts.length === 1 ? answer({ ...lesson, examples: ['A lake', { text: 'A mirror', diagram }] }) : new Response('quota', { status: 429 }))
+  const reply = await (await start())({ topic: 'rain' })
+  assert.equal(reply.status, 200)
+  assert.deepEqual((await reply.json() as Saved).examples, ['A mirror'])
 })
 
 test('keeps the lesson when the fact check is unavailable', async () => {
