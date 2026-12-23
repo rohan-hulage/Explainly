@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
+import { parseDiagram } from '../src/lib/diagrams.ts'
 import { HttpError } from './httpError.ts'
 import { createLimiter } from './limits.ts'
 import { createTopicApi, type TopicApiOptions } from './topicApi.ts'
@@ -12,9 +13,12 @@ import { createTopicApi, type TopicApiOptions } from './topicApi.ts'
 const realFetch = globalThis.fetch
 const diagram = { type: 'cycle', items: ['Rise', 'Cool', 'Fall'], beats: [{ text: 'Vapour rises.', focus: [0] }] }
 const lesson = { title: 'Rain', explanation: 'Water falls.', diagram, steps: ['One'], examples: [{ text: 'A foggy mirror', diagram }], takeaways: ['T'], quiz: [], related: [] }
+const graph = { type: 'graph', xLabel: 'Height', yLabel: 'Heat', points: [{ x: 0, y: 90 }, { x: 50, y: 40 }, { x: 100, y: 5 }], beats: [{ text: 'It cools.', focus: [0] }] }
 
 let cacheDirectory = ''
 let prompts: string[] = []
+let reviews: unknown[] = []
+let reviewCalls = 0
 let gemini: () => Response | Promise<Response>
 let stop = async () => {}
 
@@ -23,10 +27,16 @@ const answer = (content: unknown) => Response.json({ candidates: [{ content: { p
 beforeEach(async () => {
   cacheDirectory = await mkdtemp(join(tmpdir(), 'explainly-test-'))
   prompts = []
+  reviews = []
+  reviewCalls = 0
   gemini = () => answer(lesson)
   // Stands in for Gemini, so tests never use the network or the real key.
   globalThis.fetch = async (input, init) => {
     if (!String(input).startsWith('https://generativelanguage.googleapis.com/')) return realFetch(input, init)
+    if (String(init?.body).includes('careful fact-checker')) {
+      const next = reviews[reviewCalls++] ?? { reviews: [] }
+      return next instanceof Response ? next : answer(next)
+    }
     prompts.push(String(init?.body))
     return gemini()
   }
@@ -57,7 +67,7 @@ test('creates a lesson once, then serves the saved copy', async () => {
   assert.deepEqual(body.examples, ['A foggy mirror'])
   assert.deepEqual(await (await post({ topic: 'How does rain form?' })).json(), body)
   assert.equal(prompts.length, 1)
-  assert.deepEqual(await readdir(cacheDirectory), ['v12-how-does-rain-form-beginner-overview.json'])
+  assert.deepEqual(await readdir(cacheDirectory), ['v13-how-does-rain-form-beginner-overview.json'])
 })
 
 test('shares one Gemini request between people asking at the same time', async () => {
@@ -113,7 +123,7 @@ test('keeps hidden instructions and file paths out of prompts and saved files', 
   assert.equal(reply.status, 200)
   assert.ok(prompts[0].includes('learning guide about \\"rain b\\"'))
   assert.ok(!prompts[0].includes('说谎'))
-  assert.deepEqual(await readdir(cacheDirectory), ['v12-rain--b-beginner-overview.json'])
+  assert.deepEqual(await readdir(cacheDirectory), ['v13-rain--b-beginner-overview.json'])
 })
 
 test('rejects bad requests without calling Gemini', async () => {
@@ -149,7 +159,6 @@ test('retries when Gemini is briefly overloaded', async () => {
 
 test('gives each level a different diagram', async () => {
   const post = await start()
-  const graph = { type: 'graph', xLabel: 'Height', yLabel: 'Heat', points: [{ x: 0, y: 90 }, { x: 50, y: 40 }, { x: 100, y: 5 }], beats: [{ text: 'It cools.', focus: [0] }] }
   await post({ topic: 'rain' })
   // The first reply repeats the Beginner diagram, so the server should ask again.
   gemini = () => answer(prompts.length === 2 ? lesson : { ...lesson, diagram: graph })
@@ -158,6 +167,42 @@ test('gives each level a different diagram', async () => {
   assert.equal(prompts.length, 3)
   assert.ok(prompts[1].includes('- Beginner: cycle (Vapour rises.)'))
   assert.ok(!prompts[0].includes('already taken'))
+})
+
+type Saved = { diagram?: { type: string }; exampleDiagrams: unknown[] }
+const falseMain = { reviews: [{ diagram: 0, conflict: 'Rain does not rise.', verdict: 'false' }] }
+
+test('redraws a main diagram that fails the fact check', async () => {
+  reviews = [falseMain]
+  gemini = () => answer(prompts.length === 1 ? lesson : { ...lesson, diagram: graph })
+  const body = await (await (await start())({ topic: 'rain' })).json() as Saved
+  assert.equal(body.diagram?.type, 'graph')
+  assert.ok(prompts[1].includes('Rain does not rise.'))
+  assert.equal(reviewCalls, 2)
+})
+
+test('leaves the main diagram out if it is false twice', async () => {
+  reviews = [falseMain, falseMain]
+  const reply = await (await start())({ topic: 'rain' })
+  assert.equal(reply.status, 200)
+  assert.equal((await reply.json() as Saved).diagram, undefined)
+  assert.equal(prompts.length, 2)
+})
+
+test('drops only the example diagram that is false, even without the wrapper', async () => {
+  reviews = [[{ diagram: 1, conflict: 'No.', verdict: 'false' }]]
+  gemini = () => answer({ ...lesson, examples: [{ text: 'A hill', diagram: graph }] })
+  const body = await (await (await start())({ topic: 'rain' })).json() as Saved
+  assert.equal(body.diagram?.type, 'cycle')
+  assert.deepEqual(body.exampleDiagrams, [null])
+  assert.equal(prompts.length, 1)
+})
+
+test('keeps the lesson when the fact check is unavailable', async () => {
+  reviews = [new Response('quota', { status: 429 })]
+  const reply = await (await start())({ topic: 'rain' })
+  assert.equal(reply.status, 200)
+  assert.equal((await reply.json() as Saved).diagram?.type, 'cycle')
 })
 
 test('asks again when the reply is not valid JSON', async () => {
@@ -170,4 +215,11 @@ test('asks again when the reply is not valid JSON', async () => {
 test('explains when no API key is set', async () => {
   const post = await start({ apiKey: '' })
   assert.equal((await post({ topic: 'rain' })).status, 503)
+})
+
+test('never draws the Sun circling the Earth', () => {
+  const orbit = (center: string, bodies: string[]) => parseDiagram({ type: 'orbit', center, bodies, beats: [{ text: 'It circles.', focus: [0] }] })
+  assert.equal(orbit('Earth', ['Moon', 'Sun']), null)
+  assert.equal(orbit('Sun', ['Earth'])?.type, 'orbit')
+  assert.equal(orbit('Milky Way', ['Sun'])?.type, 'orbit')
 })

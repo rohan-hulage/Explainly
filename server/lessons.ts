@@ -2,6 +2,7 @@ import { parseDiagram, type Diagram } from '../src/lib/diagrams.ts'
 import type { LearningTopic, QuizQuestion } from '../src/types/learning.ts'
 import { HttpError } from './httpError.ts'
 import { buildLessonPrompt, type LessonRequest, type UsedDiagram } from './prompts.ts'
+import { buildReviewPrompt } from './review.ts'
 
 type Raw = Record<string, unknown>
 
@@ -83,7 +84,7 @@ function normalizeLesson(raw: Raw, { slug, topic }: LessonRequest): LearningTopi
 
 const wait = (milliseconds: number) => new Promise((done) => setTimeout(done, milliseconds))
 
-async function askGemini(prompt: string, apiKey: string): Promise<Raw> {
+async function askGemini(prompt: string, apiKey: string, temperature = 0.3): Promise<unknown> {
   const maxAttempts = 4
   for (let attempt = 1; ; attempt += 1) {
     const response = await fetch(
@@ -97,7 +98,7 @@ async function askGemini(prompt: string, apiKey: string): Promise<Raw> {
             parts: [{ text: 'You are a precise educational content generator. Return valid JSON only. Never include markdown fences or commentary.' }],
           },
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.3, responseMimeType: 'application/json' },
+          generationConfig: { temperature, responseMimeType: 'application/json' },
         }),
       },
     )
@@ -106,7 +107,7 @@ async function askGemini(prompt: string, apiKey: string): Promise<Raw> {
       const text = result.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim()
       if (!text) throw new Error('Gemini returned an empty result')
       try {
-        return JSON.parse(text) as Raw
+        return JSON.parse(text) as unknown
       } catch (error) {
         // Now and then the reply isn't valid JSON, usually because of a formula. Another try fixes it.
         if (attempt < maxAttempts) continue
@@ -124,24 +125,68 @@ async function askGemini(prompt: string, apiKey: string): Promise<Raw> {
   }
 }
 
+async function writeLesson(prompt: string, request: LessonRequest, apiKey: string) {
+  const reply = await askGemini(prompt, apiKey)
+  const raw = isRecord(reply) ? reply : {}
+  const missing = [
+    ...['title', 'explanation'].filter((field) => !raw[field]),
+    ...['steps', 'examples', 'takeaways', 'quiz', 'related'].filter((field) => !Array.isArray(raw[field])),
+  ]
+  if (missing.length) throw new Error(`Gemini returned an incomplete lesson (missing: ${missing.join(', ')})`)
+  return normalizeLesson(raw, request)
+}
+
+/**
+ * Removes diagrams that a separate fact check finds false, and says what was wrong with the main one.
+ * If the check itself fails, the lesson is kept as it is rather than lost.
+ */
+async function removeFalseDiagrams(lesson: LearningTopic, topic: string, apiKey: string) {
+  const exampleDiagrams = lesson.exampleDiagrams ?? []
+  const items = [
+    { example: -1, about: topic, diagram: lesson.diagram },
+    ...exampleDiagrams.map((diagram, example) => ({ example, about: lesson.examples[example], diagram })),
+  ].flatMap(({ diagram, ...item }) => (diagram ? [{ ...item, diagram }] : []))
+  if (!items.length) return { lesson }
+
+  const reply = await askGemini(buildReviewPrompt(items), apiKey, 0).catch((error: unknown) => {
+    console.error('Could not check the diagrams:', error)
+    return null
+  })
+  // The list sometimes arrives without its wrapper.
+  const wrong = list(isRecord(reply) && 'reviews' in reply ? reply.reviews : reply).filter(isRecord).filter((review) => review.verdict === 'false' || review.verdict === false)
+  const reasons = new Map(wrong.map((review) => [items[Number(review.diagram)]?.example, textOr(review.conflict, 'It was not factually correct.')]))
+  return {
+    lesson: {
+      ...lesson,
+      diagram: reasons.has(-1) ? undefined : lesson.diagram,
+      exampleDiagrams: exampleDiagrams.map((diagram, example) => (reasons.has(example) ? null : diagram)),
+    },
+    mainProblem: reasons.get(-1),
+  }
+}
+
 /**
  * Writes one lesson with Gemini and returns it checked and ready to display.
  * `used` lists the main diagrams of this topic's other levels, so each level shows something new.
  */
 export async function generateLesson(request: LessonRequest, apiKey: string, used: UsedDiagram[]) {
   const prompt = buildLessonPrompt(request, used)
-  let generated = await askGemini(prompt, apiKey)
-  const diagram = parseDiagram(generated.diagram)
-  // The main diagram carries the lesson, so ask once more if it can't be drawn or repeats another level.
-  if (!diagram || used.some((item) => item.type === diagram.type)) {
-    const second = await askGemini(prompt, apiKey).catch(() => null)
-    if (second && parseDiagram(second.diagram)) generated = second
-  }
+  const draft = await writeLesson(prompt, request, apiKey)
+  const type = draft.diagram?.type
+  const repeats = used.some((item) => item.type === type)
+  // No need to check facts in a draft that is about to be replaced.
+  const first = type && !repeats ? await removeFalseDiagrams(draft, request.topic, apiKey) : { lesson: draft }
+  if (first.lesson.diagram && !repeats) return first.lesson
 
-  const missing = [
-    ...['title', 'explanation'].filter((field) => !generated[field]),
-    ...['steps', 'examples', 'takeaways', 'quiz', 'related'].filter((field) => !Array.isArray(generated[field])),
-  ]
-  if (missing.length) throw new Error(`Gemini returned an incomplete lesson (missing: ${missing.join(', ')})`)
-  return normalizeLesson(generated, request)
+  // The main diagram carries the lesson, so try once more if it can't be drawn, repeats another level or is false.
+  const problem = first.mainProblem ?? (repeats ? `Another level already uses the type "${type}".` : 'It did not follow the format for its type.')
+  try {
+    const second = await writeLesson(`${prompt}\n\nAn earlier draft's main diagram was rejected: ${problem}\nDraw a different main diagram that avoids this problem.`, request, apiKey)
+    const checked = (await removeFalseDiagrams(second, request.topic, apiKey)).lesson
+    if (checked.diagram) return checked
+  } catch (error) {
+    console.error('Could not improve a lesson:', error)
+  }
+  // A lesson without a main diagram is better than one with a false one.
+  return repeats ? (await removeFalseDiagrams(draft, request.topic, apiKey)).lesson : first.lesson
 }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'motion/react'
 import { ArrowRight, ArrowUpRight, Atom, BookOpen, Brain, ChevronRight, Command, Search, Sparkles, Wifi } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -9,6 +9,8 @@ import { useLearningStore } from '../store/useLearningStore'
 import { difficulties, type Difficulty } from '../types/learning'
 
 const popularTopics = ['How does the internet work?', 'What is machine learning?', 'Explain quantum physics']
+
+const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
 
 function inferSearchIntent(query: string) {
   const text = query.toLowerCase()
@@ -23,10 +25,22 @@ export function HomePage() {
   const [query, setQuery] = useState('')
   const [level, setLevel] = useState<Difficulty>('Beginner')
   const [selectedCategory, setSelectedCategory] = useState('All')
+  const searchInput = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   const history = useLearningStore((state) => state.history)
   const filteredTopics = selectedCategory === 'All' ? topics : topics.filter((topic) => topic.category === selectedCategory)
   const recentTopics = history.slice(0, 4).map((item) => topicSummary(item.slug, item.title, 'Continue from the idea you were learning.'))
+
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== 'k' || !(isMac ? event.metaKey : event.ctrlKey) || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      searchInput.current?.focus()
+      searchInput.current?.select()
+    }
+    window.addEventListener('keydown', focusSearch)
+    return () => window.removeEventListener('keydown', focusSearch)
+  }, [])
 
   function openTopic(text: string) {
     navigate(topicPath(text, { level, intent: inferSearchIntent(text) }))
@@ -51,8 +65,8 @@ export function HomePage() {
 
             <form onSubmit={search} className="soft-shadow mt-8 flex min-h-[62px] items-center gap-3 rounded-[16px] border border-line bg-surface p-2 pl-4">
               <Search size={19} className="shrink-0 text-muted" />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} className="search-input text-[13px]" placeholder="What would you like to understand today?" aria-label="Search a topic" />
-              <span className="hidden items-center gap-1 rounded-md border border-line px-1.5 py-1 text-[10px] text-muted sm:flex"><Command size={11} /> K</span>
+              <input ref={searchInput} value={query} onChange={(event) => setQuery(event.target.value)} className="search-input text-[13px]" placeholder="What would you like to understand today?" aria-label="Search a topic" />
+              <span className="hidden items-center gap-1 rounded-md border border-line px-1.5 py-1 text-[10px] text-muted sm:flex">{isMac ? <Command size={11} /> : 'Ctrl'} K</span>
               <button type="submit" className="primary-button min-h-[44px] shrink-0 px-4">Explore <ArrowRight size={15} /></button>
             </form>
             <div className="mt-3 flex items-center gap-2 text-[10px] text-muted">

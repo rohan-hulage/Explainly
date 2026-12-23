@@ -26,7 +26,8 @@ The learner's goal: ${intent}. overview = the central idea; process = sequence a
 Return JSON only, with these fields:
 slug ("${slug}"), title, category, description (one sentence), readingTime (number),
 explanation (3-5 sentences), intermediate, advanced,
-diagram (see below),
+diagramClaim (one sentence: the fact the main diagram's shape shows, such as "The Moon circles the Earth"),
+diagram (see below; it must show exactly that claim),
 story (2-4 sentences: one real person meets this idea in a concrete situation),
 steps (4-6 strings),
 examples (3-4 objects: {"text": one sentence, "diagram": see below}),
@@ -36,22 +37,24 @@ related (3 short questions a learner would ask next, in plain words).
 
 DIAGRAMS
 A diagram must teach something the words alone don't: show the mechanism, not a list of objects related to the topic. The main diagram must answer the topic's own question, not give background facts about it.
-First decide what kind of relationship the idea is, then pick the matching type. Fields per type:
+First decide what kind of relationship the idea is, then pick the matching type.
+The shape itself states facts, so every one of them must be true in reality: what circles what, what comes first, what contains what, what is sent where, which way each force points, where a curve rises or falls. Before writing each diagram, say in words what its shape claims. If any part is false or only roughly true, choose another type. A true diagram of a different type always beats a false one of a tempting type.
+Fields per type:
 - {"type":"transform","stages":[{"label":"Your text","parts":["The cat"]},{"label":"Tokens","parts":["The","cat"]}]} the same thing changing form. parts are the literal content at that stage, never descriptions of it.
-- {"type":"cycle","items":["Evaporation","Clouds","Rain"]} something that truly returns to its start.
+- {"type":"cycle","items":["Evaporation","Clouds","Rain"]} something that truly returns to its start, where each item directly leads to the next. A process with an end is a timeline or transform.
 - {"type":"map","points":[{"label":"kitten","x":20,"y":70,"group":"animals"}]} closeness means similarity. x and y from 0 to 100, at least 15 apart, 5-8 points in 2-3 groups.
-- {"type":"graph","xLabel":"Time","yLabel":"Speed","points":[{"x":0,"y":10,"label":"Start"}]} how one quantity changes with another. x and y from 0 to 100.
+- {"type":"graph","xLabel":"Time","yLabel":"Speed","points":[{"x":0,"y":10,"label":"Start"}]} how one quantity changes with another. x and y from 0 to 100. The rises, falls and peaks must match reality.
 - {"type":"bars","unit":"days","bars":[{"label":"Earth","value":365}]} comparing real amounts.
 - {"type":"share","parts":[{"label":"Nitrogen","value":78}]} parts of a whole, 2-4 parts.
 - {"type":"compare","left":"TCP","right":"UDP","rows":[{"aspect":"Lost data","left":"Sent again","right":"Ignored"}]} two alternatives, 2-4 rows.
-- {"type":"layers","layers":[{"label":"Crust","note":"Solid rock"}]} things stacked or nested, top to bottom.
-- {"type":"orbit","center":"Sun","bodies":["Earth"],"motion":"Forward motion","pull":"Gravity"} things circling a centre. In beats, focus indexes are the bodies, then motion, then pull.
+- {"type":"layers","layers":[{"label":"Crust","note":"Solid rock"}]} things really stacked or nested, in their true order, top to bottom.
+- {"type":"orbit","center":"Sun","bodies":["Earth"],"motion":"Forward motion","pull":"Gravity"} ONLY when every body really travels around the centre. The larger object is the centre: the Earth never goes in the centre with the Sun as a body. Being near, pulling on or affecting the centre is not orbiting it. If only some of the objects orbit, leave the others out or use another type. In beats, focus indexes are the bodies, then motion, then pull.
 - {"type":"tree","nodes":[{"label":"Animals","parent":-1},{"label":"Mammals","parent":0}]} one thing splitting into others. A parent always comes before its children.
 - {"type":"search","values":[2,5,8,12,16],"target":12} binary search over sorted numbers only.
 - {"type":"timeline","events":[{"when":"1969","label":"Moon landing"}]} dated or ordered events.
 - {"type":"network","nodes":["Phone","Tower","Server"],"edges":[[0,1],[1,2]]} things sent between connected parts. A beat's focus is the route travelled, in order, and each hop must be an edge.
-- {"type":"forces","object":"Ship","surface":"water","arrows":[{"label":"Weight","direction":"down","strength":3}]} pushes and pulls on one object. surface is none, ground or water. strength is 1-5; balanced forces must be equal.
-- {"type":"reaction","inputs":["Water","Light"],"process":"Leaf","outputs":["Sugar"]} ingredients going in and results coming out. In beats, focus indexes are the inputs, then process, then outputs.
+- {"type":"forces","object":"Ship","surface":"water","arrows":[{"label":"Weight","direction":"down","strength":3}]} real pushes and pulls on one object. Every arrow label names a force, such as Weight, Lift or Friction, never a motion, a shape or a result: "Water bulge" is not a force. If what matters is the result, use another type. surface is none, ground or water. strength is 1-5; balanced forces must be equal.
+- {"type":"reaction","inputs":["Water","Light"],"process":"Leaf","outputs":["Sugar"]} ingredients that are really used up or changed, going in, and what really comes out. In beats, focus indexes are the inputs, then process, then outputs.
 - {"type":"sort","buckets":["Spam","Inbox"],"items":[{"label":"Free money","bucket":0}]} putting things into 2-3 categories.
 Every diagram also needs "beats": 2-5 steps, each {"text": at most 12 words, "focus": [indexes of the parts this step is about]}. Each beat describes exactly the parts in its focus and adds one new idea, in cause-and-effect order, and every part appears in some beat.
 Example diagrams use 2-3 beats.

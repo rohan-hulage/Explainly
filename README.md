@@ -27,7 +27,7 @@ Set `AI_API_KEY` in the host's settings. The other settings are optional and lis
 
 - `CLIENT_IP_HEADER` is the header where the host's proxy puts the visitor's address, often `x-forwarded-for`. Without it, all visitors behind a proxy share one limit. Leave it unset if visitors connect directly, because they could then dodge the limit.
 - `CACHE_DIR` on a persistent disk, so saved lessons survive a redeploy.
-- `LESSONS_PER_DAY` and `LESSONS_PER_VISITOR`, which cap how much Gemini usage visitors can cause. Opening a saved lesson doesn't count. Counts are kept in memory, so they reset on restart and apply to a single server.
+- `LESSONS_PER_DAY` and `LESSONS_PER_VISITOR`, which cap how much Gemini usage visitors can cause. Each new lesson takes two Gemini requests, one to write it and one to fact-check its diagrams, or up to four if a diagram has to be redrawn. Opening a saved lesson doesn't count. Counts are kept in memory, so they reset on restart and apply to a single server.
 
 ## What's inside
 

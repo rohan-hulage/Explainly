@@ -11,6 +11,7 @@ export default {
         muted: 'var(--muted)',
         line: 'var(--line)',
         forest: 'var(--green)',
+        'green-soft': 'var(--green-soft)',
       },
       fontFamily: {
         sans: ['DM Sans', 'sans-serif'],

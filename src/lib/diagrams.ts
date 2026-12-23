@@ -126,7 +126,9 @@ function parseShape(raw: Raw): { shape: Shape; count: number } | null {
     case 'orbit': {
       const bodies = strings(raw.bodies, 3, 16)
       const center = text(raw.center, 14)
-      return bodies.length && center ? { shape: { type: 'orbit', center, bodies, motion: text(raw.motion, 20), pull: text(raw.pull, 20) }, count: bodies.length + 2 } : null
+      // The likeliest mistake here is the Sun circling the Earth. The Sun only orbits the galaxy.
+      const sunOrbits = bodies.some((body) => /^(the )?sun$/i.test(body)) && !/galaxy|milky|black hole|sagittarius/i.test(center)
+      return bodies.length && center && !sunOrbits ? { shape: { type: 'orbit', center, bodies, motion: text(raw.motion, 20), pull: text(raw.pull, 20) }, count: bodies.length + 2 } : null
     }
     case 'tree': {
       const nodes = records(raw.nodes, 9).map((node, index) => ({ label: text(node.label, 24), parent: index === 0 ? -1 : number(node.parent) ?? 0 }))
