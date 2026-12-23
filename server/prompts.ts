@@ -30,11 +30,12 @@ Fields per type:
 - {"type":"search","values":[2,5,8,12,16],"target":12} binary search over sorted numbers only.
 - {"type":"timeline","events":[{"when":"1969","label":"Moon landing"}]} dated or ordered events.
 - {"type":"network","nodes":["Phone","Tower","Server"],"edges":[[0,1],[1,2]]} things sent between connected parts. A beat's focus is the route travelled, in order, and each hop must be an edge.
-- {"type":"forces","object":"Ship","surface":"water","arrows":[{"label":"Weight","direction":"down","strength":3}]} real pushes and pulls on one object. Every arrow label names a force, such as Weight, Lift or Friction, never a motion, a shape or a result: "Water bulge" is not a force. If what matters is the result, use another type. surface is none, ground or water. strength is 1-5; balanced forces must be equal.
+- {"type":"forces","object":"Ship","surface":"water","arrows":[{"label":"Weight","direction":"down","strength":3}]} real pushes and pulls on one physical object, never on an idea such as a price or supply. Every arrow label names a force, such as Weight, Lift or Friction, never a motion, a shape or a result: "Water bulge" is not a force. If what matters is the result, use another type. surface is none, ground or water. strength is 1-5; balanced forces must be equal.
 - {"type":"reaction","inputs":["Water","Light"],"process":"Leaf","outputs":["Sugar"]} ingredients that are really used up or changed, going in, and what really comes out. In beats, focus indexes are the inputs, then process, then outputs.
 - {"type":"sort","buckets":["Spam","Inbox"],"items":[{"label":"Free money","bucket":0}]} putting things into 2-3 categories.
 Every diagram also needs "beats": 2-5 steps, each {"text": at most 12 words, "focus": [indexes of the parts this step is about]}. Each beat describes exactly the parts in its focus and adds one new idea, in cause-and-effect order, and every part appears in some beat.
 Example diagrams use 2-3 beats.
+A before and after with one word each teaches nothing: show what changes and why.
 Labels are 1-3 words and specific to this topic: never "Input", "Process", "Step 1" or "Key part". Beat text must not repeat the explanation's sentences.
 Set "exact": true only when every number is an established fact you are sure of. Otherwise omit it. bars and share are only for real, established numbers and must have "exact": true; never invent scores or percentages for them.`
 

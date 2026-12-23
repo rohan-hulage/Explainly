@@ -8,6 +8,7 @@ import { afterEach, beforeEach, test } from 'node:test'
 import { parseDiagram } from '../src/lib/diagrams.ts'
 import { HttpError } from './httpError.ts'
 import { createLimiter } from './limits.ts'
+import { problemIn } from './review.ts'
 import { createTopicApi, type TopicApiOptions } from './topicApi.ts'
 
 const realFetch = globalThis.fetch
@@ -68,7 +69,7 @@ test('creates a lesson once, then serves the saved copy', async () => {
   assert.deepEqual(body.examples, ['A foggy mirror'])
   assert.deepEqual(await (await post({ topic: 'How does rain form?' })).json(), body)
   assert.equal(prompts.length, 1)
-  assert.deepEqual(await readdir(cacheDirectory), ['v14-how-does-rain-form-beginner-overview.json'])
+  assert.deepEqual(await readdir(cacheDirectory), ['v15-how-does-rain-form-beginner-overview.json'])
 })
 
 test('shares one Gemini request between people asking at the same time', async () => {
@@ -124,7 +125,7 @@ test('keeps hidden instructions and file paths out of prompts and saved files', 
   assert.equal(reply.status, 200)
   assert.ok(prompts[0].includes('learning guide about \\"rain b\\"'))
   assert.ok(!prompts[0].includes('说谎'))
-  assert.deepEqual(await readdir(cacheDirectory), ['v14-rain--b-beginner-overview.json'])
+  assert.deepEqual(await readdir(cacheDirectory), ['v15-rain--b-beginner-overview.json'])
 })
 
 test('rejects bad requests without calling Gemini', async () => {
@@ -215,6 +216,19 @@ test('redraws every example that has a missing or false diagram', async () => {
   assert.equal(prompts.length, 2)
 })
 
+test('rejects weak diagrams, but only by the questions meant for their type', () => {
+  const bars = parseDiagram({ type: 'bars', exact: true, unit: 'percent', bars: [{ label: 'Spam', value: 90 }, { label: 'Inbox', value: 10 }], beats: [{ text: 'Spam.', focus: [0] }] })!
+  const forces = parseDiagram({ type: 'forces', object: 'Price', arrows: [{ label: 'Demand', direction: 'up' }], beats: [{ text: 'Up.', focus: [0] }] })!
+  const cycle = parseDiagram(diagram)!
+  const odd = { verdict: 'true', numbers: 'invented', object: 'abstract', teaches: 'how' }
+  assert.match(problemIn(odd, bars) ?? '', /made up/)
+  assert.match(problemIn(odd, forces) ?? '', /physical/)
+  assert.equal(problemIn(odd, cycle), null)
+  assert.match(problemIn({ ...odd, teaches: 'nothing' }, cycle) ?? '', /weak/)
+  assert.match(problemIn({ verdict: false }, cycle) ?? '', /false/)
+  assert.equal(problemIn({}, cycle), null)
+})
+
 test('leaves out an example that still has no diagram, but never all of them', async () => {
   gemini = () => answer(prompts.length % 2 ? { ...lesson, examples: [{ text: 'A mirror', diagram }, 'A lake'] } : { diagrams: [] })
   const post = await start()
@@ -247,6 +261,23 @@ test('asks again when the reply is not valid JSON', async () => {
 test('explains when no API key is set', async () => {
   const post = await start({ apiKey: '' })
   assert.equal((await post({ topic: 'rain' })).status, 503)
+})
+
+test('does not draw one word simply becoming another', () => {
+  const transform = (...parts: string[][]) => parseDiagram({ type: 'transform', stages: parts.map((part, index) => ({ label: `Stage ${index}`, parts: part })), beats: [{ text: 'It changes.', focus: [0] }] })
+  assert.equal(transform(['Dry'], ['Wet']), null)
+  assert.equal(transform(['The cat'], ['The', 'cat'])?.type, 'transform')
+  assert.equal(transform(['Ice'], ['Water'], ['Steam'])?.type, 'transform')
+})
+
+test('stretches graphs drawn in real units to fill the space', () => {
+  const coordinates = (points: number[][]) => {
+    const parsed = parseDiagram({ ...graph, points: points.map(([x, y]) => ({ x, y })) })
+    return parsed?.type === 'graph' ? parsed.points.map(({ x, y }) => [x, y]) : null
+  }
+  assert.deepEqual(coordinates([[0, 2], [6, 8], [12, 2]]), [[0, 22.5], [50, 90], [100, 22.5]])
+  assert.deepEqual(coordinates([[1900, 200], [1950, 400], [2000, 800]]), [[0, 22.5], [50, 45], [100, 90]])
+  assert.deepEqual(coordinates([[0, 10], [50, 40], [100, 90]]), [[0, 10], [50, 40], [100, 90]])
 })
 
 test('never draws the Sun circling the Earth', () => {

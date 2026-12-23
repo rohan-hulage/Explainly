@@ -41,7 +41,7 @@ export async function getLearningTopic(input: string, level: Difficulty, intent:
   const builtIn = [...topics, ...searchTopics].find((topic) => topic.slug === builtInSlug)
   if (builtIn) return builtIn
 
-  const key = `explainly-topic-v8:${slug}:${level.toLowerCase()}:${intent}`
+  const key = `explainly-topic-v9:${slug}:${level.toLowerCase()}:${intent}`
   const saved = readSaved(key)
   if (saved) return saved
 

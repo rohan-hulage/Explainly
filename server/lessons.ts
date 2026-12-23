@@ -2,7 +2,7 @@ import { parseDiagram, type Diagram } from '../src/lib/diagrams.ts'
 import type { LearningTopic, QuizQuestion } from '../src/types/learning.ts'
 import { HttpError } from './httpError.ts'
 import { buildLessonPrompt, buildRedrawPrompt, type DiagramGap, type LessonRequest, type UsedDiagram } from './prompts.ts'
-import { buildReviewPrompt } from './review.ts'
+import { buildReviewPrompt, problemIn } from './review.ts'
 
 type Raw = Record<string, unknown>
 
@@ -143,10 +143,10 @@ async function writeLesson(request: LessonRequest, apiKey: string, used: UsedDia
 interface Drawing { example: number; about: string; diagram: Diagram | null }
 
 /**
- * Finds what a separate fact check says is false, as reasons by example number.
+ * Finds diagrams that a separate check says are false or too weak, as reasons by example number.
  * If the check itself fails, nothing is rejected, so the lesson isn't lost.
  */
-async function findFalseDiagrams(drawings: Drawing[], apiKey: string) {
+async function findBadDiagrams(drawings: Drawing[], apiKey: string) {
   const items = drawings.flatMap(({ diagram, ...item }) => (diagram ? [{ ...item, diagram }] : []))
   if (!items.length) return new Map<number, string>()
   const reply = await askGemini(buildReviewPrompt(items), apiKey, 0).catch((error: unknown) => {
@@ -157,7 +157,8 @@ async function findFalseDiagrams(drawings: Drawing[], apiKey: string) {
   const reviews = list(isRecord(reply) && 'reviews' in reply ? reply.reviews : reply).filter(isRecord)
   return new Map(reviews.flatMap((review): [number, string][] => {
     const item = items[Number(review.diagram)]
-    return item && (review.verdict === 'false' || review.verdict === false) ? [[item.example, textOr(review.conflict, 'It was not factually correct.')]] : []
+    const problem = item && problemIn(review, item.diagram)
+    return problem ? [[item.example, problem]] : []
   }))
 }
 
@@ -170,8 +171,8 @@ async function redraw(request: LessonRequest, gaps: DiagramGap[], taken: string[
     if (!gap || !diagram || (gap.example < 0 && used.some(({ type }) => type === diagram.type))) return []
     return [{ example: gap.example, about: gap.example >= 0 && isText(item.text) ? item.text.trim() : gap.about, diagram }]
   })
-  const wrong = await findFalseDiagrams(drawings, apiKey)
-  return drawings.filter(({ example }) => !wrong.has(example))
+  const rejected = await findBadDiagrams(drawings, apiKey)
+  return drawings.filter(({ example }) => !rejected.has(example))
 }
 
 /**
@@ -184,16 +185,16 @@ export async function generateLesson(request: LessonRequest, apiKey: string, use
     { example: -1, about: request.topic, diagram: lesson.diagram ?? null },
     ...lesson.examples.map((about, example) => ({ example, about, diagram: lesson.exampleDiagrams?.[example] ?? null })),
   ]
-  const wrong = await findFalseDiagrams(drawings, apiKey)
-  drawings = drawings.map((item) => (wrong.has(item.example) ? { ...item, diagram: null } : item))
+  const rejected = await findBadDiagrams(drawings, apiKey)
+  drawings = drawings.map((item) => (rejected.has(item.example) ? { ...item, diagram: null } : item))
 
   const mainType = drawings[0].diagram?.type
   const repeats = used.some(({ type }) => type === mainType)
   const gaps = drawings.flatMap(({ example, about, diagram }): DiagramGap[] => {
     if (example < 0 && repeats) return [{ example, about, problem: `Another level already uses the type "${mainType}".` }]
     if (diagram) return []
-    const conflict = wrong.get(example)
-    return [{ example, about, problem: conflict ? `An earlier drawing was false: ${conflict}` : 'It was missing or did not follow the format for its type.' }]
+    const reason = rejected.get(example)
+    return [{ example, about, problem: reason ? `An earlier drawing was rejected. ${reason}` : 'It was missing or did not follow the format for its type.' }]
   })
   if (gaps.length) {
     const taken = drawings.flatMap(({ diagram }) => diagram?.type ?? [])
@@ -204,7 +205,7 @@ export async function generateLesson(request: LessonRequest, apiKey: string, use
     drawings = drawings.map((item) => redrawn.find(({ example }) => example === item.example) ?? item)
   }
 
-  // Show only examples with a picture, unless none could be drawn. A missing main diagram is better than a false one.
+  // Show only examples with a picture, unless none could be drawn. A missing main diagram is better than a bad one.
   const [main, ...examples] = drawings
   const drawn = examples.filter(({ diagram }) => diagram)
   const shown = drawn.length ? drawn : examples

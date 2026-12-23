@@ -49,6 +49,18 @@ const number = (value: unknown) => (typeof value === 'number' && Number.isFinite
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 const allLabelled = (items: { label: string }[]) => items.every((item) => item.label)
 
+/**
+ * Graphs are drawn from 0 to 100, but Gemini sometimes uses real units such as hours or years.
+ * Those would be squashed into a corner or cut off, so stretch them to fill the space.
+ * Heights keep their zero, so one twice as tall still looks twice as tall.
+ */
+function fitScale(values: number[], fromLowest: boolean) {
+  const high = Math.max(...values)
+  const low = fromLowest ? Math.min(...values) : 0
+  if ((high > 25 && high <= 100) || high <= low) return (value: number) => clamp(value, 0, 100)
+  return (value: number) => clamp(((value - low) / (high - low)) * (fromLowest ? 100 : 90), 0, 100)
+}
+
 function searchBeats(values: number[], target: number): Beat[] {
   const range = (low: number, high: number) => Array.from({ length: Math.max(0, high - low + 1) }, (_, index) => low + index)
   const beats: Beat[] = [{ text: `Find ${target} in this sorted list.`, focus: range(0, values.length - 1) }]
@@ -79,7 +91,9 @@ function parseShape(raw: Raw): { shape: Shape; count: number } | null {
   switch (raw.type) {
     case 'transform': {
       const stages = records(raw.stages, 5).map((stage) => ({ label: text(stage.label, 24), parts: strings(stage.parts, 8, 26) }))
-      return stages.length >= 2 && stages.every((stage) => stage.label && stage.parts.length) ? { shape: { type: 'transform', stages }, count: stages.length } : null
+      // One word becoming another, such as Dry to Wet, says nothing the sentence didn't.
+      const trivial = stages.length === 2 && stages.every(({ parts }) => parts.length === 1 && !parts[0].includes(' '))
+      return stages.length >= 2 && !trivial && stages.every((stage) => stage.label && stage.parts.length) ? { shape: { type: 'transform', stages }, count: stages.length } : null
     }
     case 'cycle': {
       const items = strings(raw.items, 6, 28)
@@ -95,11 +109,14 @@ function parseShape(raw: Raw): { shape: Shape; count: number } | null {
       return points.length >= 3 ? { shape: { type: 'map', points }, count: points.length } : null
     }
     case 'graph': {
-      const points = records(raw.points, 7).flatMap((point) => {
+      const read = records(raw.points, 7).flatMap((point) => {
         const x = number(point.x)
         const y = number(point.y)
-        return x === null || y === null ? [] : [{ x: clamp(x, 0, 100), y: clamp(y, 0, 100), label: text(point.label, 22) }]
-      }).sort((a, b) => a.x - b.x)
+        return x === null || y === null ? [] : [{ x, y, label: text(point.label, 22) }]
+      })
+      const fitX = fitScale(read.map((point) => point.x), true)
+      const fitY = fitScale(read.map((point) => point.y), false)
+      const points = read.map((point) => ({ ...point, x: fitX(point.x), y: fitY(point.y) })).sort((a, b) => a.x - b.x)
       const xLabel = text(raw.xLabel, 28)
       const yLabel = text(raw.yLabel, 28)
       const distinct = new Set(points.map((point) => point.x)).size === points.length
