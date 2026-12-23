@@ -19,6 +19,16 @@
   --green: #2f6d50;
   --green-dark: #24543d;
   --green-soft: #edf4ee;
+  /* Diagrams. Checked for colour-blind separation; every mark is also labelled. */
+  --stage: #f7faf6;
+  --line-strong: #c3cbc1;
+  --d1: #2f8a5b;
+  --d1-mid: #8fc0a4;
+  --d1-soft: #e0f0e6;
+  --d2: #d9730d;
+  --d2-soft: #fdeedd;
+  --d3: #4a6fd4;
+  --d4: #b4468f;
 }
 
 * { box-sizing: border-box; }
@@ -38,6 +48,15 @@ h1, h2, h3, h4 { font-family: Manrope, sans-serif; letter-spacing: -0.045em; }
   --green: #8bc69e;
   --green-dark: #a4d5b3;
   --green-soft: #263b2d;
+  --stage: #18221b;
+  --line-strong: #4a574b;
+  --d1: #3fa06d;
+  --d1-mid: #2f6b4b;
+  --d1-soft: #23402f;
+  --d2: #d97a26;
+  --d2-soft: #46301b;
+  --d3: #6a8be8;
+  --d4: #cf62ab;
   background: var(--paper);
   color: var(--ink);
 }
@@ -59,8 +78,11 @@ h1, h2, h3, h4 { font-family: Manrope, sans-serif; letter-spacing: -0.045em; }
 .search-input::placeholder { color: #9aa198; }
 .section-title { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700; }
 .lesson-copy { font-size: 15px; line-height: 1.8; color: var(--muted); }
-.visual-stage { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: #f7faf6; }
-.dark .visual-stage { background: #18221b; }
+.diagram { margin: 20px 0 0; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--stage); }
+.diagram figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; margin-top: 10px; }
+.diagram-button { display: inline-flex; height: 32px; width: 32px; align-items: center; justify-content: center; border-radius: 9px; color: var(--ink); transition: .2s ease; }
+.diagram-button:hover:not(:disabled) { background: var(--green-soft); color: var(--green); }
+.diagram-button:disabled { opacity: .3; cursor: default; }
 .quiz-option { width: 100%; display: flex; align-items: flex-start; gap: 11px; padding: 13px 15px; text-align: left; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: var(--surface); transition: .2s; }
 .quiz-option:hover:not(:disabled) { border-color: #a9c5ad; background: var(--green-soft); }
 .quiz-option.correct { border-color: #71ac7d; background: #eef8ef; color: #235a34; }

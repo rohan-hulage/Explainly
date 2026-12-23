@@ -13,9 +13,10 @@ Build and type-check the production app with `npm run build`.
 
 ## What's inside
 
-- React, TypeScript, Vite, Tailwind CSS, React Router, Framer Motion, Lucide, Recharts-ready charting, and Zustand.
+- React, TypeScript, Vite, Tailwind CSS, React Router, Motion, Lucide, Recharts-ready charting, and Zustand.
 - Four complete demo lessons: the internet, machine learning, binary search, and the solar system.
-- Interactive topic-specific visualizations, difficulty and length controls, quizzes, examples, and related-topic navigation.
+- Step-by-step diagrams in 16 forms (cycles, forces, maps, graphs and more), picked to match how each idea works. See `src/lib/diagrams.ts`.
+- Interactive difficulty and length controls, quizzes, examples, and related-topic navigation.
 - Search for a demo topic or any other question to see the structured mock-AI experience.
 - Bookmarks, recent learning history, and theme preference persist in local storage.
 - AI prompt and mock service live separately from the UI so a server-side provider can be integrated later without exposing credentials in the browser.

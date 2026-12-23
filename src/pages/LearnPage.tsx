@@ -5,7 +5,8 @@ import { ArrowLeft, ArrowRight, Bookmark, Check, ChevronDown, Copy, Lightbulb, L
 import { getLearningTopic } from '../services/ai/mockAI'
 import { useLearningStore } from '../store/useLearningStore'
 import type { Difficulty, ExplanationLength, LearningTopic } from '../types/learning'
-import { TextFlowMotion } from '../components/Visualization'
+import { Diagram } from '../components/Diagram'
+import { builtInDiagrams } from '../data/diagrams'
 
 const difficulties: Difficulty[] = ['Beginner', 'Intermediate', 'Advanced']
 
@@ -119,6 +120,14 @@ export function LearnPage() {
 
   function scrollTo(id: string) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
 
+  const builtIn = builtInDiagrams[topic.slug]
+  const diagram = topic.diagram ?? builtIn?.main
+  const example = exampleIndex % Math.max(1, topic.examples.length)
+  const exampleDiagram = (topic.exampleDiagrams ?? builtIn?.examples)?.[example]
+  const exampleCount = topic.examples.length
+
+  function showExample(index: number) { setExampleIndex((index + exampleCount) % Math.max(1, exampleCount)) }
+
   return (
     <main className="page-container pb-20 pt-8 md:pt-12">
       <Link to="/" className="mb-8 inline-flex items-center gap-2 text-[11px] font-semibold text-muted hover:text-forest"><ArrowLeft size={14} /> Explore ideas</Link>
@@ -137,7 +146,7 @@ export function LearnPage() {
               <button onClick={() => setLength(length === 'Short' ? 'Detailed' : 'Short')} className="secondary-button !min-h-[34px] shrink-0 !px-2.5 !text-[10px]"><ChevronDown size={12} />{length}</button>
               <span className="mx-1 h-5 w-px shrink-0 bg-line" />
               <button onClick={() => { chooseLevel('Beginner'); setLength('Short') }} className="secondary-button !min-h-[34px] shrink-0 !px-2.5 !text-[10px]"><WandSparkles size={12} />Simplify</button>
-              <button onClick={() => { setExampleIndex((exampleIndex + 1) % topic.examples.length); scrollTo('examples') }} className="secondary-button !min-h-[34px] shrink-0 !px-2.5 !text-[10px]"><Lightbulb size={12} />Another example</button>
+              <button onClick={() => { showExample(example + 1); scrollTo('examples') }} className="secondary-button !min-h-[34px] shrink-0 !px-2.5 !text-[10px]"><Lightbulb size={12} />Another example</button>
               <button onClick={() => scrollTo('quiz')} className="secondary-button !min-h-[34px] shrink-0 !px-2.5 !text-[10px]">Quiz</button>
               <button onClick={() => toggleBookmark(topic.slug)} className={`icon-button !h-[34px] !w-[34px] shrink-0 ${isBookmarked ? '!border-[#bed4c1] !text-forest' : ''}`} aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark topic'}><Bookmark size={14} fill={isBookmarked ? 'currentColor' : 'none'} /></button>
             </div>
@@ -151,37 +160,32 @@ export function LearnPage() {
 
           <div className="space-y-6">
             <section id="simple" className="scroll-mt-36 md:scroll-mt-24 card-surface soft-shadow rounded-[20px] p-5 md:p-7">
-              <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-green-soft text-forest"><Sparkles size={17} /></span><div><h2 className="text-[16px] font-bold">The simple version</h2><p className="mt-0.5 text-[10px] text-muted">Let’s start with the big picture</p></div></div><button onClick={copyExplanation} className="icon-button !h-9 !w-9" aria-label="Copy explanation">{copied ? <Check size={15} className="text-forest" /> : <Copy size={15} />}</button></div>
+              <div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-green-soft text-forest"><Sparkles size={17} /></span><div><h2 className="text-[16px] font-bold">The simple version</h2></div></div><button onClick={copyExplanation} className="icon-button !h-9 !w-9" aria-label="Copy explanation">{copied ? <Check size={15} className="text-forest" /> : <Copy size={15} />}</button></div>
               <p className="lesson-copy">{explanation}</p>
-              <TextFlowMotion
-                key={`explanation-${difficulty}-${topicResult?.level}`}
-                content={explanation}
-                title="Visual explanation"
-                accent="lavender"
-                scenes={topic.explanationScenes}
-                mode="explanation"
-                topicTitle={topic.title}
-                level={difficulty}
-              />
-              <div id="examples" className="scroll-mt-36 md:scroll-mt-24 mt-5 rounded-xl border border-line bg-paper/70 px-4 py-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="text-[10px] font-bold uppercase tracking-[.12em] text-forest">See it in real life</p>
-                  <span className="text-[9px] font-semibold text-muted">{(exampleIndex % topic.examples.length) + 1} of {topic.examples.length}</span>
-                </div>
-                <p className="text-[12px] leading-relaxed text-muted">{topic.examples[exampleIndex % topic.examples.length]}</p>
-                <div className="mt-3 flex gap-2">
-                  {topic.examples.map((_, index) => (
-                    <button aria-label={`Show example ${index + 1}`} key={index} onClick={() => setExampleIndex(index)} className={`h-1.5 rounded-full transition-all ${index === exampleIndex % topic.examples.length ? 'w-6 bg-forest' : 'w-2 bg-[#dce2da]'}`} />
-                  ))}
-                </div>
-              </div>
-              <div className="mt-5 flex items-center gap-2 border-t border-line pt-4 text-[10px] text-muted"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#fff3dc] text-[#aa822e]"><Lightbulb size={13} /></span>Good learning starts with a clear mental picture.</div>
+              {diagram && <Diagram key={`main-${topicResult?.level}`} diagram={diagram} />}
             </section>
+
+            {topic.examples.length > 0 && (
+              <section id="examples" className="scroll-mt-36 md:scroll-mt-24 card-surface rounded-[20px] p-5 md:p-7">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h2 className="text-[16px] font-bold">See it in real life</h2>
+                  {topic.examples.length > 1 && (
+                    <div className="flex items-center gap-1">
+                      <button className="diagram-button" onClick={() => showExample(example - 1)} aria-label="Previous example"><ArrowLeft size={15} /></button>
+                      <span className="text-[12px] tabular-nums text-muted">{example + 1} of {topic.examples.length}</span>
+                      <button className="diagram-button" onClick={() => showExample(example + 1)} aria-label="Next example"><ArrowRight size={15} /></button>
+                    </div>
+                  )}
+                </div>
+                <p className="lesson-copy">{topic.examples[example]}</p>
+                {exampleDiagram && <Diagram key={`example-${topicResult?.level}-${example}`} diagram={exampleDiagram} />}
+              </section>
+            )}
 
             {topic.story && (
               <section className="card-surface rounded-[20px] p-5 md:p-7">
-                <div className="mb-4 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf1ff] text-[#6d76ad]"><Sparkles size={17} /></span><div><h2 className="text-[16px] font-bold">A story to make it stick</h2><p className="mt-0.5 text-[10px] text-muted">Follow one small situation</p></div></div>
-                <TextFlowMotion key={`story-${difficulty}-${topicResult?.level}`} content={topic.story} title="Story video" accent="lavender" scenes={topic.storyScenes} mode="story" topicTitle={topic.title} level={difficulty} />
+                <div className="mb-4 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf1ff] text-[#6d76ad]"><Sparkles size={17} /></span><div><h2 className="text-[16px] font-bold">A story to make it stick</h2></div></div>
+                <p className="lesson-copy">{topic.story}</p>
               </section>
             )}
 
@@ -209,7 +213,7 @@ export function LearnPage() {
 
         <aside className="hidden lg:block">
           <div className="sticky top-28 space-y-4">
-            <div className="card-surface rounded-2xl p-4"><p className="mb-3 text-[10px] font-bold uppercase tracking-[.12em] text-muted">In this guide</p>{[['simple', 'The simple version'], ['how-it-works', 'How it works'], ['examples', 'A few examples'], ['quiz', 'Test yourself']].map(([id, label], index) => <button key={id} onClick={() => scrollTo(id)} className="flex w-full items-center gap-2 py-2 text-left text-[11px] text-muted hover:text-forest"><span className="w-4 text-[9px] text-[#a3aaa1]">0{index + 1}</span>{label}</button>)}</div>
+            <div className="card-surface rounded-2xl p-4"><p className="mb-3 text-[10px] font-bold uppercase tracking-[.12em] text-muted">In this guide</p>{[['simple', 'The simple version'], ['examples', 'See it in real life'], ['how-it-works', 'How it works'], ['quiz', 'Test yourself']].map(([id, label], index) => <button key={id} onClick={() => scrollTo(id)} className="flex w-full items-center gap-2 py-2 text-left text-[11px] text-muted hover:text-forest"><span className="w-4 text-[9px] text-[#a3aaa1]">0{index + 1}</span>{label}</button>)}</div>
             <div className="rounded-2xl border border-[#dce8dd] bg-[#f0f6f0] p-4 dark:border-line dark:bg-green-soft"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface text-forest"><Sparkles size={15} /></span><p className="mt-3 text-[12px] font-bold">Learn your way</p><p className="mt-1 text-[10px] leading-relaxed text-muted">Adjust the reading level or simplify any explanation, whenever you need.</p></div>
           </div>
         </aside>

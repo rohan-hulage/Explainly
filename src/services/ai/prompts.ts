@@ -1,36 +1,49 @@
-export const learningPrompt = `Create a beginner-friendly learning guide about "{{topic}}".
-Adapt the guide to the requested learning level and intent.
-Return JSON only with: title, category, description, readingTime, visualization,
-explanation, intermediate, advanced, story, 4-6 steps, 5-8 varied practical examples,
-4-6 takeaways, 2-3 quiz questions with explained answers, 3 related topics, and
-animation.
-Choose one of these visualization values only: http, tcpip, neural, binary, solar,
-tokenization, pcf, spfx, generic.
-The animation object must contain: kind, title, nodes, and phases. The kind must be
-one of process, network, comparison, timeline, hierarchy, cycle, parts, or cards.
-Nodes must contain label and optional detail; phases must be short, concept-specific
-sentences in chronological or logical order. Never describe a generic dot traveling
-through identical circles. Design a visual specific to how this topic actually works.
-Choose cycle only for recurring systems, timeline for chronological change, network
-for relationships, comparison for alternatives, hierarchy for parent-child structure,
-parts for components, cards for categories or examples, and process for sequential
-transformation. Do not choose the same kind automatically for every topic.
-Act as a patient teacher. Explain the central idea through a concrete human story,
-then state only the details needed to understand it. Make the explanation accurate,
-beginner-friendly, and different in structure for every topic.
-Write the story as 5-8 short chronological or visual beats so it can
-flow naturally from beginning to end rather than appearing as a fixed three-node animation.
-Include storyScenes. Each beat needs the exact caption and a visual direction
-for character, setting, prop, action, and camera. When the story mentions a person, the scene
-must visibly place that person; when it mentions an object or location, show it too.
-Include a literal visual description, exact visible objects, and a scene-specific three-color
-palette. Never substitute generic people or brain imagery for a specific object mentioned in
-the script.
-Include every necessary subject and prop in objects. Do not artificially limit a frame to
-2-3 objects. Compose all relevant people, equipment, documents, locations, and systems together
-when the text describes them.
-Include explanationScenes. Explanation scenes must follow the exact explanation from start
-to end. Do not create separate animated examples or analogy sections.
-Use direct examples, avoid invented or uncertain claims, and keep the explanation
-literal and technically accurate.
-Generate this topic once; the application will validate and cache the result by slug.`
+/** Builds the lesson prompt. Runs on the server only (see the topic API in vite.config.ts). */
+export function buildLessonPrompt({ topic, slug, level, intent }: { topic: string; slug: string; level: string; intent: string }) {
+  return `Create an approachable learning guide about "${topic}".
+Target learning level: ${level}.
+Beginner: plain language, short sentences, familiar situations. Intermediate: proper terms, main parts and how they affect each other. Advanced: precise terminology, trade-offs, limitations and edge cases.
+The learner's goal: ${intent}. overview = the central idea; process = sequence and cause; reason = why it matters; compare = similarities and differences; example = one concrete scenario.
+
+Return JSON only, with these fields:
+slug ("${slug}"), title, category, description (one sentence), readingTime (number), color, icon,
+visualization (http, tcpip, neural, binary, solar, tokenization, pcf, spfx or generic),
+explanation (3-5 sentences), intermediate, advanced,
+diagram (see below),
+story (2-4 sentences: one real person meets this idea in a concrete situation),
+steps (4-6 strings),
+examples (3-4 objects: {"text": one sentence, "diagram": see below}),
+takeaways (3-5 strings),
+quiz (2-3 objects: id, prompt, options, answer (zero-based index), explanation, kind: multiple-choice, true-false or scenario),
+related (3 short questions a learner would ask next, in plain words).
+
+DIAGRAMS
+A diagram must teach something the words alone don't: show the mechanism, not a list of objects related to the topic.
+First decide what kind of relationship the idea is, then pick the matching type. Fields per type:
+- {"type":"transform","stages":[{"label":"Your text","parts":["The cat"]},{"label":"Tokens","parts":["The","cat"]}]} the same thing changing form. parts are the literal content at that stage, never descriptions of it.
+- {"type":"cycle","items":["Evaporation","Clouds","Rain"]} something that truly returns to its start.
+- {"type":"map","points":[{"label":"kitten","x":20,"y":70,"group":"animals"}]} closeness means similarity. x and y from 0 to 100, at least 15 apart, 5-8 points in 2-3 groups.
+- {"type":"graph","xLabel":"Time","yLabel":"Speed","points":[{"x":0,"y":10,"label":"Start"}]} how one quantity changes with another. x and y from 0 to 100.
+- {"type":"bars","unit":"days","bars":[{"label":"Earth","value":365}]} comparing real amounts.
+- {"type":"share","parts":[{"label":"Nitrogen","value":78}]} parts of a whole, 2-4 parts.
+- {"type":"compare","left":"TCP","right":"UDP","rows":[{"aspect":"Lost data","left":"Sent again","right":"Ignored"}]} two alternatives, 2-4 rows.
+- {"type":"layers","layers":[{"label":"Crust","note":"Solid rock"}]} things stacked or nested, top to bottom.
+- {"type":"orbit","center":"Sun","bodies":["Earth"],"motion":"Forward motion","pull":"Gravity"} things circling a centre. In beats, focus indexes are the bodies, then motion, then pull.
+- {"type":"tree","nodes":[{"label":"Animals","parent":-1},{"label":"Mammals","parent":0}]} one thing splitting into others. A parent always comes before its children.
+- {"type":"search","values":[2,5,8,12,16],"target":12} binary search over sorted numbers only.
+- {"type":"timeline","events":[{"when":"1969","label":"Moon landing"}]} dated or ordered events.
+- {"type":"network","nodes":["Phone","Tower","Server"],"edges":[[0,1],[1,2]]} things sent between connected parts. A beat's focus is the route travelled, in order, and each hop must be an edge.
+- {"type":"forces","object":"Ship","surface":"water","arrows":[{"label":"Weight","direction":"down","strength":3}]} pushes and pulls on one object. surface is none, ground or water. strength is 1-5; balanced forces must be equal.
+- {"type":"reaction","inputs":["Water","Light"],"process":"Leaf","outputs":["Sugar"]} ingredients going in and results coming out. In beats, focus indexes are the inputs, then process, then outputs.
+- {"type":"sort","buckets":["Spam","Inbox"],"items":[{"label":"Free money","bucket":0}]} putting things into 2-3 categories.
+Every diagram also needs "beats": 2-5 steps, each {"text": at most 12 words, "focus": [indexes of the parts this step is about]}. Each beat describes exactly the parts in its focus and adds one new idea, in cause-and-effect order, and every part appears in some beat.
+Example diagrams use 2-3 beats.
+Labels are 1-3 words and specific to this topic: never "Input", "Process", "Step 1" or "Key part". Beat text must not repeat the explanation's sentences.
+The main diagram and every example diagram must each use a DIFFERENT type. At least two examples must have a diagram, so choose situations that can be drawn well. Use null only when no type fits.
+Set "exact": true only when every number is an established fact you are sure of. Otherwise omit it. bars and share are only for real, established numbers and must have "exact": true; never invent scores or percentages for them.
+
+WRITING
+Do not repeat a sentence or idea across explanation, story, examples and takeaways.
+Examples must be real situations from different areas of life. Do not start with "Imagine" or "Think of".
+Do not invent facts, citations, equations or quotations.`
+}
