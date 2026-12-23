@@ -111,6 +111,8 @@ export const topics: LearningTopic[] = [
     icon: 'sun',
     visualization: 'solar',
     explanation: 'Our solar system is the Sun and everything that travels around it. The Sun is a star, and its gravity keeps planets, moons, and smaller objects moving along paths called orbits.',
+    intermediate: 'The Sun holds more than 99% of the solar system’s mass, so its gravity dominates everything around it. Gravity weakens with distance, which means planets closer to the Sun must move faster to stay in orbit, while distant planets travel slowly along much longer paths.',
+    advanced: 'Planetary motion is well approximated by two-body Keplerian orbits. Each orbit is an ellipse with the Sun near one focus, the line to the Sun sweeps equal areas in equal times, and the square of the period scales with the cube of the semi-major axis. Mutual perturbations and general relativity add small corrections, such as Mercury’s perihelion precession.',
     analogy: 'Picture a heavy ball in the middle of a stretched blanket. Smaller balls roll around it. The Sun is like the heavy ball: its pull guides the paths of the planets.',
     steps: ['The Sun formed at the center and holds most of the solar system’s mass.', 'Gravity pulls planets toward the Sun.', 'A planet’s forward motion keeps it from falling straight inward.', 'Together, these motions make a repeating orbit.'],
     examples: [

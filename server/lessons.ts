@@ -1,5 +1,5 @@
 import { parseDiagram, type Diagram } from '../src/lib/diagrams.ts'
-import { buildLessonPrompt } from '../src/services/ai/prompts.ts'
+import { buildLessonPrompt, type UsedDiagram } from '../src/services/ai/prompts.ts'
 import { HttpError } from './httpError.ts'
 
 /** Models sometimes return an example as an object, so read the sentence out of whatever shape arrives. */
@@ -160,7 +160,13 @@ async function askGemini(prompt: string, apiKey: string): Promise<Record<string,
       const result = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> }
       const text = result.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim()
       if (!text) throw new Error('Gemini returned an empty result')
-      return JSON.parse(text) as Record<string, unknown>
+      try {
+        return JSON.parse(text) as Record<string, unknown>
+      } catch (error) {
+        // Now and then the reply isn't valid JSON, usually because of a formula. Another try fixes it.
+        if (attempt < maxAttempts) continue
+        throw error
+      }
     }
     // 503 means Gemini is briefly overloaded, which usually clears within seconds.
     if (response.status === 503 && attempt < maxAttempts) {
@@ -175,12 +181,19 @@ async function askGemini(prompt: string, apiKey: string): Promise<Record<string,
 
 export interface LessonRequest { topic: string; slug: string; level: string; intent: string }
 
-/** Writes one lesson with Gemini and returns it checked and ready to display. */
-export async function generateLesson(request: LessonRequest, apiKey: string) {
-  const prompt = buildLessonPrompt(request)
+/**
+ * Writes one lesson with Gemini and returns it checked and ready to display.
+ * `used` lists the main diagrams of this topic's other levels, so each level shows something new.
+ */
+export async function generateLesson(request: LessonRequest, apiKey: string, used: UsedDiagram[] = []) {
+  const prompt = buildLessonPrompt(request, used)
   let generated = await askGemini(prompt, apiKey)
-  // The main diagram carries the lesson, so ask once more if it can't be drawn.
-  if (!parseDiagram(generated.diagram)) generated = await askGemini(prompt, apiKey).catch(() => generated)
+  const diagram = parseDiagram(generated.diagram)
+  // The main diagram carries the lesson, so ask once more if it can't be drawn or repeats another level.
+  if (!diagram || used.some((item) => item.type === diagram.type)) {
+    const second = await askGemini(prompt, apiKey).catch(() => null)
+    if (second && parseDiagram(second.diagram)) generated = second
+  }
 
   const missing = [
     ...['title', 'explanation'].filter((field) => !generated[field]),

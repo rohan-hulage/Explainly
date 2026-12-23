@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
+import type { Diagram } from '../src/lib/diagrams.ts'
 import { toSlug } from '../src/lib/slug.ts'
+import type { UsedDiagram } from '../src/services/ai/prompts.ts'
 import { HttpError } from './httpError.ts'
 import { generateLesson, type LessonRequest } from './lessons.ts'
 import { createLimiter, type LimitOptions } from './limits.ts'
 
 /** Raise this when the lesson format changes, so older saved lessons are created again. */
-const CACHE_VERSION = 'v11'
+const CACHE_VERSION = 'v12'
 const MAX_BODY_BYTES = 4096
 const MAX_TOPIC_LENGTH = 120
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced']
@@ -69,8 +71,23 @@ export function createTopicApi({ apiKey, cacheDirectory, limits, clientIpHeader 
     return forwarded || request.socket.remoteAddress || 'unknown'
   }
 
+  const fileFor = (lesson: LessonRequest) => join(cacheDirectory, `${CACHE_VERSION}-${lesson.slug}-${lesson.level.toLowerCase()}-${lesson.intent}.json`)
+
+  /** The main diagrams this topic's other levels already use. */
+  async function diagramsInOtherLevels(lesson: LessonRequest): Promise<UsedDiagram[]> {
+    const found = await Promise.all(LEVELS.filter((level) => level !== lesson.level).map(async (level) => {
+      try {
+        const { diagram } = JSON.parse(await readFile(fileFor({ ...lesson, level }), 'utf8')) as { diagram?: Diagram }
+        return diagram ? [{ level, type: diagram.type, beats: diagram.beats.map((beat) => beat.text) }] : []
+      } catch {
+        return [] // That level hasn't been written yet.
+      }
+    }))
+    return found.flat()
+  }
+
   async function create(lesson: LessonRequest, file: string) {
-    const result = JSON.stringify(await generateLesson(lesson, apiKey))
+    const result = JSON.stringify(await generateLesson(lesson, apiKey, await diagramsInOtherLevels(lesson)))
     try {
       await mkdir(cacheDirectory, { recursive: true })
       // Write then rename, so a crash never leaves half a lesson behind.
@@ -85,7 +102,7 @@ export function createTopicApi({ apiKey, cacheDirectory, limits, clientIpHeader 
 
   async function getLesson(request: IncomingMessage) {
     const lesson = parseRequest(await readBody(request))
-    const file = join(cacheDirectory, `${CACHE_VERSION}-${lesson.slug}-${lesson.level.toLowerCase()}-${lesson.intent}.json`)
+    const file = fileFor(lesson)
     try {
       const saved = await readFile(file, 'utf8')
       JSON.parse(saved)

@@ -57,7 +57,7 @@ test('creates a lesson once, then serves the saved copy', async () => {
   assert.deepEqual(body.examples, ['A foggy mirror'])
   assert.deepEqual(await (await post({ topic: 'How does rain form?' })).json(), body)
   assert.equal(prompts.length, 1)
-  assert.deepEqual(await readdir(cacheDirectory), ['v11-how-does-rain-form-beginner-overview.json'])
+  assert.deepEqual(await readdir(cacheDirectory), ['v12-how-does-rain-form-beginner-overview.json'])
 })
 
 test('shares one Gemini request between people asking at the same time', async () => {
@@ -113,7 +113,7 @@ test('keeps hidden instructions and file paths out of prompts and saved files', 
   assert.equal(reply.status, 200)
   assert.ok(prompts[0].includes('learning guide about \\"rain b\\"'))
   assert.ok(!prompts[0].includes('说谎'))
-  assert.deepEqual(await readdir(cacheDirectory), ['v11-rain--b-beginner-overview.json'])
+  assert.deepEqual(await readdir(cacheDirectory), ['v12-rain--b-beginner-overview.json'])
 })
 
 test('rejects bad requests without calling Gemini', async () => {
@@ -145,6 +145,26 @@ test('retries when Gemini is briefly overloaded', async () => {
   const post = await start()
   assert.equal((await post({ topic: 'rain' })).status, 200)
   assert.equal(calls, 2)
+})
+
+test('gives each level a different diagram', async () => {
+  const post = await start()
+  const graph = { type: 'graph', xLabel: 'Height', yLabel: 'Heat', points: [{ x: 0, y: 90 }, { x: 50, y: 40 }, { x: 100, y: 5 }], beats: [{ text: 'It cools.', focus: [0] }] }
+  await post({ topic: 'rain' })
+  // The first reply repeats the Beginner diagram, so the server should ask again.
+  gemini = () => answer(prompts.length === 2 ? lesson : { ...lesson, diagram: graph })
+  const advanced = await (await post({ topic: 'rain', level: 'Advanced' })).json() as { diagram: { type: string } }
+  assert.equal(advanced.diagram.type, 'graph')
+  assert.equal(prompts.length, 3)
+  assert.ok(prompts[1].includes('- Beginner: cycle (Vapour rises.)'))
+  assert.ok(!prompts[0].includes('already taken'))
+})
+
+test('asks again when the reply is not valid JSON', async () => {
+  gemini = () => (prompts.length === 1 ? Response.json({ candidates: [{ content: { parts: [{ text: '{"title":"\\alpha"}' }] } }] }) : answer(lesson))
+  const post = await start()
+  assert.equal((await post({ topic: 'rain' })).status, 200)
+  assert.equal(prompts.length, 2)
 })
 
 test('explains when no API key is set', async () => {

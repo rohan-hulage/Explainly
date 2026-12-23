@@ -1,5 +1,17 @@
-/** Builds the lesson prompt. Runs on the server only (see the topic API in vite.config.ts). */
-export function buildLessonPrompt({ topic, slug, level, intent }: { topic: string; slug: string; level: string; intent: string }) {
+/** What the main diagram should answer at each level, so moving up a level shows something new. */
+const DIAGRAM_GOALS: Record<string, string> = {
+  Beginner: 'WHAT HAPPENS. Show the one core idea with 2-4 familiar parts, everyday words and 2-3 beats. Often transform, cycle, forces, map, sort or reaction.',
+  Intermediate: 'HOW IT WORKS INSIDE. Open up the mechanism a beginner would not see: the named parts, the order they act in and how they affect each other, using proper terms and 3-5 beats. Often network, layers, timeline, tree or cycle.',
+  Advanced: 'WHAT IT DEPENDS ON. Show how the outcome changes with conditions: a quantitative relationship, trade-off, limit, failure or edge case, using precise terms and 3-5 beats. Often graph, compare, bars or tree. Do not retell the basic process.',
+}
+
+export interface UsedDiagram { level: string; type: string; beats: string[] }
+
+/** Builds the lesson prompt. Runs on the server only (see server/lessons.ts). */
+export function buildLessonPrompt({ topic, slug, level, intent }: { topic: string; slug: string; level: string; intent: string }, used: UsedDiagram[] = []) {
+  const alreadyShown = used.length
+    ? `\nThe learner can switch levels, and these main diagrams are already taken:\n${used.map((item) => `- ${item.level}: ${item.type} (${item.beats.join(' ')})`).join('\n')}\nYour main diagram must use a different type and show something those do not.`
+    : ''
   return `Create an approachable learning guide about "${topic}".
 Target learning level: ${level}.
 Beginner: plain language, short sentences, familiar situations. Intermediate: proper terms, main parts and how they affect each other. Advanced: precise terminology, trade-offs, limitations and edge cases.
@@ -18,7 +30,7 @@ quiz (2-3 objects: id, prompt, options, answer (zero-based index), explanation, 
 related (3 short questions a learner would ask next, in plain words).
 
 DIAGRAMS
-A diagram must teach something the words alone don't: show the mechanism, not a list of objects related to the topic.
+A diagram must teach something the words alone don't: show the mechanism, not a list of objects related to the topic. The main diagram must answer the topic's own question, not give background facts about it.
 First decide what kind of relationship the idea is, then pick the matching type. Fields per type:
 - {"type":"transform","stages":[{"label":"Your text","parts":["The cat"]},{"label":"Tokens","parts":["The","cat"]}]} the same thing changing form. parts are the literal content at that stage, never descriptions of it.
 - {"type":"cycle","items":["Evaporation","Clouds","Rain"]} something that truly returns to its start.
@@ -39,11 +51,13 @@ First decide what kind of relationship the idea is, then pick the matching type.
 Every diagram also needs "beats": 2-5 steps, each {"text": at most 12 words, "focus": [indexes of the parts this step is about]}. Each beat describes exactly the parts in its focus and adds one new idea, in cause-and-effect order, and every part appears in some beat.
 Example diagrams use 2-3 beats.
 Labels are 1-3 words and specific to this topic: never "Input", "Process", "Step 1" or "Key part". Beat text must not repeat the explanation's sentences.
+For this ${level} lesson, the main diagram answers: ${DIAGRAM_GOALS[level] ?? DIAGRAM_GOALS.Beginner}${alreadyShown}
 The main diagram and every example diagram must each use a DIFFERENT type. At least two examples must have a diagram, so choose situations that can be drawn well. Use null only when no type fits.
 Set "exact": true only when every number is an established fact you are sure of. Otherwise omit it. bars and share are only for real, established numbers and must have "exact": true; never invent scores or percentages for them.
 
 WRITING
 Do not repeat a sentence or idea across explanation, story, examples and takeaways.
 Examples must be real situations from different areas of life. Do not start with "Imagine" or "Think of".
-Do not invent facts, citations, equations or quotations.`
+Do not invent facts, citations, equations or quotations.
+Write formulas as plain text, such as E = mc². Never use LaTeX or backslashes.`
 }

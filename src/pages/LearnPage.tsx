@@ -121,7 +121,8 @@ export function LearnPage() {
   function scrollTo(id: string) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
 
   const builtIn = builtInDiagrams[topic.slug]
-  const diagram = topic.diagram ?? builtIn?.main
+  // Follow the lesson on screen, not the button, so the picture never changes ahead of its text.
+  const diagram = topic.diagram ?? builtIn?.main[topicResult?.level ?? difficulty]
   const example = exampleIndex % Math.max(1, topic.examples.length)
   const exampleDiagram = (topic.exampleDiagrams ?? builtIn?.examples)?.[example]
   const exampleCount = topic.examples.length

@@ -2,7 +2,7 @@ import { topics } from '../../data/topics'
 import type { LearningTopic } from '../../types/learning'
 import { toSlug } from '../../lib/slug'
 
-const TOPIC_CACHE_PREFIX = 'explainly-topic-v5:'
+const TOPIC_CACHE_PREFIX = 'explainly-topic-v6:'
 
 function topicCacheKey(slug: string, level = 'Beginner', intent = 'overview') {
   return `${TOPIC_CACHE_PREFIX}${slug}:${level.toLowerCase()}:${intent}`

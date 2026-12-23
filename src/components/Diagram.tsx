@@ -252,24 +252,29 @@ function Bars({ d, v }: Props<'bars'>) {
   })
 }
 
+// Phones wrap to more lines, so each row needs more height there.
+const compareRow = (narrow: boolean) => (narrow ? 92 : 72)
+
 function Compare({ d, v }: Props<'compare'>) {
+  const row = compareRow(v.narrow)
+  const textAt = v.narrow ? 40 : 30
   const mid = v.width / 2
   const column = mid - 18
   return (
     <>
-      <rect x={6} y={6} width={mid - 9} height={36 + d.rows.length * 72} rx={14} fill="var(--d1)" opacity={0.1} />
-      <rect x={mid + 3} y={6} width={mid - 9} height={36 + d.rows.length * 72} rx={14} fill="var(--d3)" opacity={0.12} />
+      <rect x={6} y={6} width={mid - 9} height={42 + d.rows.length * row} rx={14} fill="var(--d1)" opacity={0.1} />
+      <rect x={mid + 3} y={6} width={mid - 9} height={42 + d.rows.length * row} rx={14} fill="var(--d3)" opacity={0.12} />
       <Label x={mid / 2} y={26} width={column} size={14} bold>{d.left}</Label>
       <Label x={mid * 1.5} y={26} width={column} size={14} bold>{d.right}</Label>
-      {d.rows.map((row, index) => {
+      {d.rows.map((item, index) => {
         const state = v.state(index)
-        const y = 58 + index * 72
+        const y = 58 + index * row
         const hidden = state === 'idle'
         return (
           <g key={index}>
-            <motion.g initial={false} animate={fade(state, 0.35)}><Label x={mid} y={y} width={180} size={11} muted halo>{row.aspect}</Label></motion.g>
-            <motion.g initial={false} animate={{ x: hidden ? -24 : 0, opacity: hidden ? 0 : 1 }} transition={ease}><Label x={mid / 2} y={y + 30} width={column - 14} bold={state === 'active'}>{row.left}</Label></motion.g>
-            <motion.g initial={false} animate={{ x: hidden ? 24 : 0, opacity: hidden ? 0 : 1 }} transition={{ ...ease, delay: hidden ? 0 : 0.35 }}><Label x={mid * 1.5} y={y + 30} width={column - 14} bold={state === 'active'}>{row.right}</Label></motion.g>
+            <motion.g initial={false} animate={fade(state, 0.35)}><Label x={mid} y={y} width={180} size={11} muted halo>{item.aspect}</Label></motion.g>
+            <motion.g initial={false} animate={{ x: hidden ? -24 : 0, opacity: hidden ? 0 : 1 }} transition={ease}><Label x={mid / 2} y={y + textAt} width={column - 14} bold={state === 'active'}>{item.left}</Label></motion.g>
+            <motion.g initial={false} animate={{ x: hidden ? 24 : 0, opacity: hidden ? 0 : 1 }} transition={{ ...ease, delay: hidden ? 0 : 0.35 }}><Label x={mid * 1.5} y={y + textAt} width={column - 14} bold={state === 'active'}>{item.right}</Label></motion.g>
           </g>
         )
       })}
@@ -277,10 +282,13 @@ function Compare({ d, v }: Props<'compare'>) {
   )
 }
 
+const layerGap = (narrow: boolean) => (narrow ? 60 : 46)
+
 function Layers({ d, v }: Props<'layers'>) {
-  const slab = v.narrow ? 116 : 220
-  const skew = v.narrow ? 24 : 44
-  const gap = 46
+  const slab = v.narrow ? Math.min(116, v.width * 0.3) : 220
+  const skew = v.narrow ? 18 : 44
+  const textWidth = v.narrow ? v.width - 10 - slab - skew - 26 : 400
+  const gap = layerGap(v.narrow)
   const x = v.narrow ? 10 : Math.max(16, v.width / 2 - 270)
   const y = (index: number) => 14 + index * gap
   const face = (top: number) => `${x + skew},${top} ${x + slab + skew},${top} ${x + slab},${top + 30} ${x},${top + 30}`
@@ -299,7 +307,7 @@ function Layers({ d, v }: Props<'layers'>) {
             <polygon points={`${x + slab},${top + 30} ${x + slab + skew},${top} ${x + slab + skew},${top + 9} ${x + slab},${top + 39}`} fill={color} opacity={0.75} />
             <polygon points={face(top)} fill={state === 'active' ? 'var(--d1-soft)' : 'var(--surface)'} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
             <Label x={x + slab + skew + 14} y={layer.note ? top + 9 : top + 18} width={v.width - x - slab - skew - 26} anchor="start" bold>{layer.label}</Label>
-            {layer.note && <Label x={x + slab + skew + 14} y={top + (v.narrow ? 29 : 26)} width={v.narrow ? v.width - x - slab - skew - 26 : 400} size={v.narrow ? 10.5 : 12} anchor="start" muted>{layer.note}</Label>}
+            {layer.note && <Label x={x + slab + skew + 14} y={v.narrow ? top + 9 + wrap(layer.label, textWidth, 13).length * 8 + wrap(layer.note, textWidth, 10.5).length * 6.5 : top + 26} width={textWidth} size={v.narrow ? 10.5 : 12} anchor="start" muted>{layer.note}</Label>}
           </motion.g>
         )
       })}
@@ -312,7 +320,8 @@ function Orbit({ d, v }: Props<'orbit'>) {
   const cx = v.width / 2
   const cy = 148
   const count = d.bodies.length
-  const radius = (index: number) => (count === 1 ? 96 : 62 + (index * 66) / (count - 1))
+  const outer = Math.min(count === 1 ? 96 : 128, v.width / 2 - 14)
+  const radius = (index: number) => (count === 1 ? outer : 62 + (index * (outer - 62)) / (count - 1))
   const [motionState, pullState] = [v.state(count), v.state(count + 1)]
   return (
     <>
@@ -447,9 +456,9 @@ function Timeline({ d, v }: Props<'timeline'>) {
           <motion.g key={index} initial={false} animate={fade(state, 0.3)} transition={{ ...ease, delay: state === 'active' ? 0.4 : 0 }}>
             <circle cx={v.narrow ? 22 : x(index)} cy={v.narrow ? y(index) : 110} r={state === 'active' ? 10 : 7} fill={state === 'active' ? 'var(--d2)' : state === 'seen' ? 'var(--d1)' : 'var(--line-strong)'} stroke="var(--stage)" strokeWidth={3} />
             {v.narrow ? (
-              <><Label x={46} y={y(index) - 9} width={260} size={12} anchor="start" muted>{event.when}</Label><Label x={46} y={y(index) + 10} width={v.width - 56} anchor="start" bold={state === 'active'}>{event.label}</Label></>
+              <><Label x={46} y={y(index) - 9} width={260} size={12} anchor="start" muted>{event.when}</Label><Label x={46} y={y(index) + 10 + (wrap(event.label, v.width - 56, 13).length - 1) * 8} width={v.width - 56} anchor="start" bold={state === 'active'}>{event.label}</Label></>
             ) : (
-              <><Label x={x(index)} y={above ? 134 : 86} width={slot} size={12} muted>{event.when}</Label><Label x={x(index)} y={above ? 62 : 162} width={Math.min(slot * 1.5, 190)} bold={state === 'active'}>{event.label}</Label></>
+              <><Label x={x(index)} y={above ? 134 : 86} width={slot} size={12} muted>{event.when}</Label><Label x={x(index)} y={above ? 62 : 162} width={Math.min(slot * 1.5, 190, 2 * Math.min(x(index), v.width - x(index)) - 12)} bold={state === 'active'}>{event.label}</Label></>
             )}
           </motion.g>
         )
@@ -548,8 +557,8 @@ const reactionHeight = (d: DiagramOf<'reaction'>) => Math.max(170, Math.max(d.in
 function Reaction({ d, v }: Props<'reaction'>) {
   const cx = v.width / 2
   const cy = reactionHeight(d) / 2
-  const edge = v.narrow ? 46 : 96
-  const ring = v.narrow ? 38 : 48
+  const edge = v.narrow ? Math.min(46, v.width * 0.19) : 96
+  const ring = v.narrow ? Math.min(38, cx - edge * 2 + 4) : 48
   const core = d.inputs.length
   const spread = (index: number, count: number) => cy + (index - (count - 1) / 2) * (count > 3 ? 64 : 78)
   const coreState = v.state(core)
@@ -649,8 +658,8 @@ function draw(d: DiagramData, v: View): { height: number; art: ReactNode } {
     case 'map': return { height: 300, art: <MapDiagram d={d} v={v} /> }
     case 'graph': return { height: 294, art: <Graph d={d} v={v} /> }
     case 'bars': return { height: d.bars.length * 50 + 14, art: <Bars d={d} v={v} /> }
-    case 'compare': return { height: 48 + d.rows.length * 72, art: <Compare d={d} v={v} /> }
-    case 'layers': return { height: d.layers.length * 46 + 26, art: <Layers d={d} v={v} /> }
+    case 'compare': return { height: 54 + d.rows.length * compareRow(v.narrow), art: <Compare d={d} v={v} /> }
+    case 'layers': return { height: d.layers.length * layerGap(v.narrow) + 26, art: <Layers d={d} v={v} /> }
     case 'orbit': return { height: 300, art: <Orbit d={d} v={v} /> }
     case 'tree': return { height: treeLayout(d.nodes, v.narrow, v.width).height, art: <Tree d={d} v={v} /> }
     case 'search': return { height: 164, art: <SearchDiagram d={d} v={v} /> }

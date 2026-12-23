@@ -1,9 +1,11 @@
 import { searchDiagram, type Diagram } from '../lib/diagrams'
+import type { Difficulty } from '../types/learning'
 
-/** Hand-made diagrams for the built-in lessons. `examples` lines up with the lesson's examples. */
-export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram | null)[] }> = {
+/** Hand-made diagrams for the built-in lessons, with a different main one for each level. `examples` lines up with the lesson's examples. */
+export const builtInDiagrams: Record<string, { main: Record<Difficulty, Diagram>; examples: (Diagram | null)[] }> = {
   'how-the-internet-works': {
     main: {
+    Beginner: {
       type: 'network',
       nodes: ['Your device', 'Your router', 'DNS lookup', 'Internet routers', 'Web server'],
       edges: [[0, 1], [1, 2], [1, 3], [3, 4]],
@@ -14,6 +16,28 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
         { text: 'The page comes back as small packets.', focus: [4, 3, 1, 0] },
       ],
     },
+    Intermediate: {
+      type: 'timeline',
+      events: [{ when: 'DNS', label: 'Name becomes an IP address' }, { when: 'TCP', label: 'Connection opens' }, { when: 'TLS', label: 'Encryption is agreed' }, { when: 'HTTP', label: 'Page is requested and sent' }, { when: 'Render', label: 'Browser draws the page' }],
+      beats: [
+        { text: 'DNS turns the domain name into an IP address.', focus: [0] },
+        { text: 'TCP opens a connection, and TLS secures it.', focus: [1, 2] },
+        { text: 'Only then does the HTTP request go out.', focus: [3] },
+        { text: 'The browser renders the response.', focus: [4] },
+      ],
+    },
+    Advanced: {
+      type: 'compare',
+      left: 'HTTP/2 over TCP',
+      right: 'HTTP/3 over QUIC',
+      rows: [{ aspect: 'Secure setup', left: '2 round trips', right: '1 round trip' }, { aspect: 'One lost packet', left: 'Stalls every stream', right: 'Stalls only its own stream' }, { aspect: 'Changing networks', left: 'Connection breaks', right: 'Connection can move' }],
+      beats: [
+        { text: 'QUIC combines the transport and TLS 1.3 handshakes.', focus: [0] },
+        { text: 'TCP delivers bytes in order, so one loss holds up everything.', focus: [1] },
+        { text: 'QUIC identifies connections by ID, not by IP address.', focus: [2] },
+      ],
+    },
+    },
     examples: [
       { type: 'transform', stages: [{ label: 'On the server', parts: ['One long video'] }, { label: 'Sent as chunks', parts: ['1', '2', '3', '4', '5', '6'] }, { label: 'Already playing', parts: ['▶ 1', '2', '3'] }], beats: [{ text: 'The video starts as one big file.', focus: [0] }, { text: 'It is sent in small chunks.', focus: [1] }, { text: 'Playback starts before the rest arrives.', focus: [2] }] },
       { type: 'timeline', events: [{ when: 'First', label: 'You tap send' }, { when: 'Then', label: 'A server receives it' }, { when: 'Last', label: 'Your friend’s phone buzzes' }], beats: [{ text: 'Your app sends the text to a server.', focus: [0, 1] }, { text: 'The server passes it on to your friend.', focus: [2] }] },
@@ -22,6 +46,7 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
   },
   'machine-learning': {
     main: {
+    Beginner: {
       type: 'graph',
       xLabel: 'More training',
       yLabel: 'Mistakes',
@@ -32,6 +57,28 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
         { text: 'Mistakes shrink, but rarely reach zero.', focus: [3] },
       ],
     },
+    Intermediate: {
+      type: 'cycle',
+      items: ['Predict', 'Measure the loss', 'Find the gradient', 'Adjust the weights'],
+      beats: [
+        { text: 'The model predicts an answer for a training example.', focus: [0] },
+        { text: 'A loss function scores how wrong it was.', focus: [1] },
+        { text: 'The gradient shows which way to change each weight.', focus: [2] },
+        { text: 'Weights shift slightly, and the loop repeats.', focus: [3, 0] },
+      ],
+    },
+    Advanced: {
+      type: 'compare',
+      left: 'Underfitting',
+      right: 'Overfitting',
+      rows: [{ aspect: 'Training error', left: 'High', right: 'Very low' }, { aspect: 'Error on new data', left: 'High', right: 'High' }, { aspect: 'What helps', left: 'More capacity, better features', right: 'More data, regularization' }],
+      beats: [
+        { text: 'Training error alone makes overfitting look like success.', focus: [0] },
+        { text: 'Held-out data shows that neither model generalizes.', focus: [1] },
+        { text: 'The cures are opposite, so diagnose first.', focus: [2] },
+      ],
+    },
+    },
     examples: [
       { type: 'map', points: [{ label: 'Song you love', x: 22, y: 72, group: 'yours' }, { label: 'Suggested', x: 34, y: 56, group: 'yours' }, { label: 'Also played', x: 14, y: 50, group: 'yours' }, { label: 'Never played', x: 80, y: 20, group: 'other' }], beats: [{ text: 'Songs you play sit close together.', focus: [0, 2] }, { text: 'A new song nearby is a good suggestion.', focus: [0, 1] }, { text: 'A song far away probably isn’t.', focus: [0, 3] }] },
       { type: 'sort', buckets: ['Inbox', 'Spam'], items: [{ label: 'Lunch today?', bucket: 0 }, { label: 'YOU WON!!!', bucket: 1 }, { label: 'Your receipt', bucket: 0 }, { label: 'Free money', bucket: 1 }], beats: [{ text: 'New emails arrive unlabelled.', focus: [0] }, { text: 'Familiar spam patterns get filtered out.', focus: [1, 3] }, { text: 'The rest reach you.', focus: [2] }] },
@@ -39,7 +86,30 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
     ],
   },
   'binary-search': {
-    main: searchDiagram([4, 9, 13, 18, 24, 31, 37, 42, 56], 37),
+    main: {
+    Beginner: searchDiagram([4, 9, 13, 18, 24, 31, 37, 42, 56], 37),
+    Intermediate: {
+      type: 'bars',
+      unit: 'checks',
+      exact: true,
+      bars: [{ label: '1,000 items', value: 10 }, { label: '1 million items', value: 20 }, { label: '1 billion items', value: 30 }],
+      beats: [
+        { text: 'A thousand items need at most 10 checks.', focus: [0] },
+        { text: 'A thousand times more data adds only 10 checks.', focus: [1] },
+        { text: 'That is logarithmic growth: doubling the list adds one.', focus: [2] },
+      ],
+    },
+    Advanced: {
+      type: 'transform',
+      stages: [{ label: 'Is each value ≥ 20?', parts: ['F', 'F', 'F', 'T', 'T', 'T', 'T'] }, { label: 'Middle is T', parts: ['F', 'F', 'F', 'T'] }, { label: 'Middle is F', parts: ['F', 'T'] }, { label: 'Middle is F', parts: ['T'] }],
+      beats: [
+        { text: 'Any test that flips once, from false to true, can be searched.', focus: [0] },
+        { text: 'A true middle may be the answer, so keep it.', focus: [1] },
+        { text: 'A false middle can’t be, so drop it too.', focus: [2] },
+        { text: 'The first true always stays in range. That is the invariant.', focus: [3] },
+      ],
+    },
+    },
     examples: [
       { type: 'transform', stages: [{ label: 'All contacts', parts: ['A–F', 'G–L', 'M–R', 'S–Z'] }, { label: 'After 1 check', parts: ['M–R', 'S–Z'] }, { label: 'After 2 checks', parts: ['M–R'] }], beats: [{ text: 'You want “Priya”. Open the middle.', focus: [0] }, { text: 'P comes later, so the first half is gone.', focus: [1] }, { text: 'One more check halves it again.', focus: [2] }] },
       null,
@@ -48,6 +118,7 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
   },
   'solar-system': {
     main: {
+    Beginner: {
       type: 'orbit',
       center: 'Sun',
       bodies: ['Earth', 'Mars'],
@@ -59,6 +130,29 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
         { text: 'Together, they bend the path into an orbit.', focus: [0, 1, 2, 3] },
       ],
     },
+    Intermediate: {
+      type: 'bars',
+      unit: 'km/s',
+      exact: true,
+      bars: [{ label: 'Mercury (closest)', value: 47 }, { label: 'Earth', value: 30 }, { label: 'Mars', value: 24 }, { label: 'Neptune (farthest)', value: 5 }],
+      beats: [
+        { text: 'Mercury feels the strongest pull, so it must move fastest.', focus: [0] },
+        { text: 'Farther out, gravity is weaker and slower speeds are enough.', focus: [1, 2] },
+        { text: 'Neptune crawls along a far longer path.', focus: [3] },
+      ],
+    },
+    Advanced: {
+      type: 'graph',
+      xLabel: 'One trip around the orbit',
+      yLabel: 'Speed',
+      points: [{ x: 0, y: 92, label: 'Perihelion' }, { x: 50, y: 12, label: 'Aphelion' }, { x: 100, y: 92, label: 'Back again' }],
+      beats: [
+        { text: 'On an elliptical orbit, a body is fastest at its closest point.', focus: [0] },
+        { text: 'Climbing away trades kinetic energy for potential energy.', focus: [1] },
+        { text: 'Falling back returns it. Angular momentum stays constant throughout.', focus: [2] },
+      ],
+    },
+    },
     examples: [
       { type: 'cycle', items: ['March', 'June', 'September', 'December'], beats: [{ text: 'Earth sets off around the Sun.', focus: [0] }, { text: 'Half a year later, it is on the far side.', focus: [1, 2] }, { text: 'After a year, it is back where it began.', focus: [3, 0] }] },
       { type: 'tree', nodes: [{ label: 'Sun', parent: -1 }, { label: 'Earth', parent: 0 }, { label: 'Moon', parent: 1 }], beats: [{ text: 'Earth circles the Sun.', focus: [0, 1] }, { text: 'The Moon circles Earth.', focus: [2] }] },
@@ -68,6 +162,7 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
   },
   'tcp-ip-model': {
     main: {
+    Beginner: {
       type: 'layers',
       layers: [{ label: 'Application', note: 'Writes the message (HTTP)' }, { label: 'Transport', note: 'Numbers the pieces (TCP)' }, { label: 'Internet', note: 'Adds addresses (IP)' }, { label: 'Network access', note: 'Sends it over Wi-Fi or cable' }],
       beats: [
@@ -77,6 +172,28 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
         { text: 'The bottom layer puts it on the wire. The receiver unwraps it in reverse.', focus: [3] },
       ],
     },
+    Intermediate: {
+      type: 'transform',
+      stages: [{ label: 'Application', parts: ['HTTP data'] }, { label: 'Transport', parts: ['TCP', 'HTTP data'] }, { label: 'Internet', parts: ['IP', 'TCP', 'HTTP data'] }, { label: 'Network access', parts: ['Frame', 'IP', 'TCP', 'HTTP data'] }],
+      beats: [
+        { text: 'The application hands down raw data.', focus: [0] },
+        { text: 'TCP adds a header with ports and a sequence number.', focus: [1] },
+        { text: 'IP adds a header with source and destination addresses.', focus: [2] },
+        { text: 'The link wraps it all in a frame. This nesting is encapsulation.', focus: [3] },
+      ],
+    },
+    Advanced: {
+      type: 'compare',
+      left: 'Changes every hop',
+      right: 'Stays end to end',
+      rows: [{ aspect: 'Addresses', left: 'MAC addresses', right: 'IP addresses (without NAT)' }, { aspect: 'Counters', left: 'TTL drops by one', right: 'TCP sequence numbers' }, { aspect: 'Error handling', left: 'Bad frames are dropped', right: 'TCP sends lost data again' }],
+      beats: [
+        { text: 'Each router builds a new frame but keeps the IP destination.', focus: [0] },
+        { text: 'TTL stops packets from looping forever.', focus: [1] },
+        { text: 'Links may drop data. Only the endpoints guarantee delivery.', focus: [2] },
+      ],
+    },
+    },
     examples: [
       { type: 'network', nodes: ['Browser', 'Wi-Fi', 'Routers', 'Website'], edges: [[0, 1], [1, 2], [2, 3]], beats: [{ text: 'Your request travels link by link.', focus: [0, 1, 2, 3] }, { text: 'The reply makes the trip back.', focus: [3, 2, 1, 0] }] },
       { type: 'compare', left: 'TCP', right: 'UDP', rows: [{ aspect: 'If data is lost', left: 'Sends it again', right: 'Keeps going' }, { aspect: 'Good for', left: 'Files and web pages', right: 'Live calls' }], beats: [{ text: 'A call can’t wait for lost sound.', focus: [0] }, { text: 'So live calls often use UDP.', focus: [1] }] },
@@ -85,6 +202,7 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
   },
   'what-is-pcf-in-power-platform': {
     main: {
+    Beginner: {
       type: 'transform',
       stages: [{ label: 'Value in the app', parts: ['4'] }, { label: 'Your control', parts: ['★', '★', '★', '★', '☆'] }, { label: 'User taps', parts: ['★', '★', '★', '★', '★'] }, { label: 'Saved value', parts: ['5'] }],
       beats: [
@@ -94,6 +212,30 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
         { text: 'The control sends 5 back to the app.', focus: [3] },
       ],
     },
+    Intermediate: {
+      type: 'reaction',
+      inputs: ['Bound value', 'Manifest properties', 'App context'],
+      process: 'PCF control',
+      outputs: ['Custom interface', 'Updated value'],
+      beats: [
+        { text: 'The manifest declares which properties the control accepts.', focus: [1] },
+        { text: 'The host app passes in the value and its context.', focus: [0, 2] },
+        { text: 'The control draws its own interface.', focus: [3, 4] },
+        { text: 'User changes go back to the bound field.', focus: [5] },
+      ],
+    },
+    Advanced: {
+      type: 'cycle',
+      items: ['updateView', 'User edits', 'notifyOutputChanged', 'getOutputs'],
+      beats: [
+        { text: 'After init, the host calls updateView with the current data.', focus: [0] },
+        { text: 'The user changes something in the control.', focus: [1] },
+        { text: 'The control tells the host that its output changed.', focus: [2] },
+        { text: 'The host calls getOutputs to collect the new value.', focus: [3] },
+        { text: 'updateView runs again, so keep it cheap.', focus: [0] },
+      ],
+    },
+    },
     examples: [
       null,
       { type: 'compare', left: 'Dropdown', right: 'PCF cards', rows: [{ aspect: 'You see', left: 'Names only', right: 'Photo, name and price' }, { aspect: 'You find it by', left: 'Scrolling', right: 'Searching' }], beats: [{ text: 'Same data, richer view.', focus: [0] }, { text: 'And quicker to search.', focus: [1] }] },
@@ -102,16 +244,39 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
   },
   'what-is-spfx': {
     main: {
+    Beginner: {
       type: 'reaction',
       inputs: ['SharePoint data', 'User’s permissions', 'Your code'],
       process: 'SPFx web part',
-      outputs: ['Custom feature on the page'],
+      outputs: ['Feature on the page'],
       beats: [
         { text: 'You write the feature in TypeScript.', focus: [2] },
         { text: 'SharePoint supplies the data and the user’s permissions.', focus: [0, 1] },
         { text: 'The web part combines them.', focus: [3] },
         { text: 'People see it inside a normal SharePoint page.', focus: [4] },
       ],
+    },
+    Intermediate: {
+      type: 'timeline',
+      events: [{ when: 'Build', label: 'Bundle code and manifest' }, { when: 'Package', label: 'Create the .sppkg file' }, { when: 'Deploy', label: 'Upload to the App Catalog' }, { when: 'Add', label: 'Place it on a page' }, { when: 'Run', label: 'SharePoint loads it' }],
+      beats: [
+        { text: 'Your TypeScript is bundled and described by a manifest.', focus: [0, 1] },
+        { text: 'An admin deploys the package to the App Catalog.', focus: [2] },
+        { text: 'A site editor adds the web part to a page.', focus: [3] },
+        { text: 'SharePoint loads it with the current user’s context.', focus: [4] },
+      ],
+    },
+    Advanced: {
+      type: 'network',
+      nodes: ['Web part', 'SPFx Graph client', 'Entra ID', 'Microsoft Graph'],
+      edges: [[0, 1], [1, 2], [1, 3]],
+      beats: [
+        { text: 'The web part asks SPFx for a Graph client.', focus: [0, 1] },
+        { text: 'SPFx gets a token for the signed-in user.', focus: [1, 2] },
+        { text: 'The token works only for permissions an admin approved.', focus: [2, 1] },
+        { text: 'Graph checks it, then returns the data.', focus: [3, 1, 0] },
+      ],
+    },
     },
     examples: [
       { type: 'sort', buckets: ['To do', 'Doing', 'Done'], items: [{ label: 'Budget', bucket: 0 }, { label: 'Design', bucket: 1 }, { label: 'Kickoff', bucket: 2 }, { label: 'Testing', bucket: 0 }, { label: 'Research', bucket: 2 }], beats: [{ text: 'The web part reads tasks from a list.', focus: [0, 1] }, { text: 'It groups them so the team sees progress.', focus: [2, 3, 4] }] },
@@ -121,6 +286,7 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
   },
   'what-is-tokenization-in-llm': {
     main: {
+    Beginner: {
       type: 'transform',
       stages: [{ label: 'Your text', parts: ['The cat is learning!'] }, { label: 'Tokens', parts: ['The', 'cat', 'is', 'learn', 'ing', '!'] }, { label: 'Example IDs', parts: ['419', '2421', '318', '4065', '278', '0'] }],
       beats: [
@@ -128,6 +294,28 @@ export const builtInDiagrams: Record<string, { main: Diagram; examples: (Diagram
         { text: 'It is cut into tokens: words, or parts of words.', focus: [1] },
         { text: 'Each token becomes a number the model can use.', focus: [2] },
       ],
+    },
+    Intermediate: {
+      type: 'tree',
+      nodes: [{ label: 'lower', parent: -1 }, { label: 'low', parent: 0 }, { label: 'er', parent: 0 }, { label: 'lo', parent: 1 }, { label: 'w', parent: 1 }, { label: 'e', parent: 2 }, { label: 'r', parent: 2 }],
+      beats: [
+        { text: 'Byte-pair encoding starts from single characters or bytes.', focus: [4, 5, 6] },
+        { text: 'It merges pairs that often appear together.', focus: [3, 2] },
+        { text: 'Merged pieces merge again into longer ones.', focus: [1] },
+        { text: 'A common word can end up as one token.', focus: [0] },
+      ],
+    },
+    Advanced: {
+      type: 'compare',
+      left: 'Small vocabulary',
+      right: 'Large vocabulary',
+      rows: [{ aspect: 'Tokens per text', left: 'More', right: 'Fewer' }, { aspect: 'Embedding table', left: 'Smaller', right: 'Larger' }, { aspect: 'Training per token', left: 'Each is seen often', right: 'Many are seen rarely' }],
+      beats: [
+        { text: 'Fewer tokens per text means more fits in the context window.', focus: [0] },
+        { text: 'But every added token needs its own embedding.', focus: [1] },
+        { text: 'Rarely seen tokens can end up poorly learned.', focus: [2] },
+      ],
+    },
     },
     examples: [
       null,
