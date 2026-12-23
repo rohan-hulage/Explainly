@@ -1,7 +1,10 @@
-import { searchDiagram, type Diagram } from '../lib/diagrams'
-import type { Difficulty } from '../types/learning'
+import { searchDiagram, type Diagram } from '../lib/diagrams.ts'
+import type { Difficulty } from '../types/learning.ts'
 
-/** Hand-made diagrams for the built-in lessons, with a different main one for each level. `examples` lines up with the lesson's examples. */
+/**
+ * Hand-made diagrams for the built-in lessons, with a different main one for each level. `examples` lines up with the
+ * lesson's own examples, which are shown at Beginner. See levelExamples.ts for the other levels.
+ */
 export const builtInDiagrams: Record<string, { main: Record<Difficulty, Diagram>; examples: (Diagram | null)[] }> = {
   'how-the-internet-works': {
     main: {

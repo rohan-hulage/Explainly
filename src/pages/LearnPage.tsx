@@ -7,6 +7,7 @@ import { useLearningStore } from '../store/useLearningStore'
 import type { Difficulty, ExplanationLength, LearningTopic } from '../types/learning'
 import { Diagram } from '../components/Diagram'
 import { builtInDiagrams } from '../data/diagrams'
+import { levelExamples } from '../data/levelExamples'
 
 const difficulties: Difficulty[] = ['Beginner', 'Intermediate', 'Advanced']
 
@@ -115,6 +116,7 @@ export function LearnPage() {
 
   function chooseLevel(level: Difficulty) {
     setLevelError(null)
+    setExampleIndex(0)
     setDifficultyState({ request: slug, value: level })
   }
 
@@ -122,10 +124,13 @@ export function LearnPage() {
 
   const builtIn = builtInDiagrams[topic.slug]
   // Follow the lesson on screen, not the button, so the picture never changes ahead of its text.
-  const diagram = topic.diagram ?? builtIn?.main[topicResult?.level ?? difficulty]
-  const example = exampleIndex % Math.max(1, topic.examples.length)
-  const exampleDiagram = (topic.exampleDiagrams ?? builtIn?.examples)?.[example]
-  const exampleCount = topic.examples.length
+  const shownLevel = topicResult?.level ?? difficulty
+  const diagram = topic.diagram ?? builtIn?.main[shownLevel]
+  const ownExamples = topic.examples.map((text, index) => ({ text, diagram: (topic.exampleDiagrams ?? builtIn?.examples)?.[index] ?? null }))
+  const examples = shownLevel === 'Beginner' ? ownExamples : levelExamples[topic.slug]?.[shownLevel] ?? ownExamples
+  const exampleCount = examples.length
+  const example = exampleIndex % Math.max(1, exampleCount)
+  const exampleDiagram = examples[example]?.diagram
 
   function showExample(index: number) { setExampleIndex((index + exampleCount) % Math.max(1, exampleCount)) }
 
@@ -166,19 +171,19 @@ export function LearnPage() {
               {diagram && <Diagram key={`main-${topicResult?.level}`} diagram={diagram} />}
             </section>
 
-            {topic.examples.length > 0 && (
+            {exampleCount > 0 && (
               <section id="examples" className="scroll-mt-36 md:scroll-mt-24 card-surface rounded-[20px] p-5 md:p-7">
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <h2 className="text-[16px] font-bold">See it in real life</h2>
-                  {topic.examples.length > 1 && (
+                  {exampleCount > 1 && (
                     <div className="flex items-center gap-1">
                       <button className="diagram-button" onClick={() => showExample(example - 1)} aria-label="Previous example"><ArrowLeft size={15} /></button>
-                      <span className="text-[12px] tabular-nums text-muted">{example + 1} of {topic.examples.length}</span>
+                      <span className="text-[12px] tabular-nums text-muted">{example + 1} of {exampleCount}</span>
                       <button className="diagram-button" onClick={() => showExample(example + 1)} aria-label="Next example"><ArrowRight size={15} /></button>
                     </div>
                   )}
                 </div>
-                <p className="lesson-copy">{topic.examples[example]}</p>
+                <p className="lesson-copy">{examples[example].text}</p>
                 {exampleDiagram && <Diagram key={`example-${topicResult?.level}-${example}`} diagram={exampleDiagram} />}
               </section>
             )}

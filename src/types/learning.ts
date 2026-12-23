@@ -1,4 +1,4 @@
-import type { Diagram } from '../lib/diagrams'
+import type { Diagram } from '../lib/diagrams.ts'
 
 export type VisualizationKind = 'http' | 'tcpip' | 'neural' | 'binary' | 'solar' | 'tokenization' | 'pcf' | 'spfx' | 'generic'
 export type Difficulty = 'Beginner' | 'Intermediate' | 'Advanced'
