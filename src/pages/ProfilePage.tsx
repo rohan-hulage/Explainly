@@ -67,7 +67,7 @@ export function ProfilePage({ leaderboardOnly = false }: { leaderboardOnly?: boo
           {leaders.map((learner, index) => (
             <div key={learner.name} className={`flex items-center gap-3 rounded-2xl border px-3 py-3 ${learner.isUser ? 'border-[#b8cfbb] bg-green-soft' : 'border-line bg-surface'}`}>
               <span className={`w-7 text-center text-[12px] font-extrabold ${index < 3 ? 'text-[#a47b29]' : 'text-muted'}`}>{index + 1}</span>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[10px] font-extrabold text-ink" style={{ backgroundColor: learner.color }}>{learner.initials}</span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[10px] font-extrabold text-[#242a25]" style={{ backgroundColor: learner.color }}>{learner.initials}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[12px] font-bold">{learner.name}{learner.isUser && <span className="ml-2 rounded-full border border-[#b8cfbb] px-1.5 py-0.5 text-[8px] text-forest">You</span>}</p>
                 {index < 3 && <p className="mt-0.5 text-[9px] text-muted">{index === 0 ? 'Top learner' : 'Strong streak'}</p>}
