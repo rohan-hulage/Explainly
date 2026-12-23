@@ -23,7 +23,9 @@ for (const [slug, lesson] of Object.entries(builtInDiagrams)) {
     const mains = Object.values(lesson.main)
     assert.equal(new Set(mains.map((diagram) => diagram.type)).size, 3, 'main diagrams repeat a type')
     mains.forEach((diagram) => check(diagram, `${slug} main`))
-    lesson.examples.forEach((diagram, index) => diagram && check(diagram, `${slug} Beginner ${index}`))
+    lesson.examples.forEach((diagram, index) => check(diagram, `${slug} Beginner ${index}`))
+    const beginner = [lesson.main.Beginner, ...lesson.examples].map((diagram) => diagram.type)
+    assert.equal(new Set(beginner).size, beginner.length, `Beginner repeats a type: ${beginner.join(', ')}`)
 
     for (const level of ['Intermediate', 'Advanced'] as const) {
       const examples = levelExamples[slug][level]
