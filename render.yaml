@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Render reads this file when you create a Blueprint from this repository.
+services:
+  - type: web
+    name: explainly
+    runtime: node
+    plan: 0.5c-512mb # Paid. Render's free plan can't use a disk.
+    region: oregon # Can't be changed after the first deploy.
+    branch: main
+    autoDeployTrigger: commit
+    # Failing tests stop a deploy.
+    buildCommand: npm ci --include=dev && npm test && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: AI_API_KEY
+        sync: false # Render asks for this. Never write the key here.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: CACHE_DIR
+        value: /var/data/lessons
+      - key: LESSONS_PER_VISITOR
+        value: "10"
+      - key: LESSONS_PER_DAY
+        value: "300"
+    # Keeps saved lessons when the app is redeployed.
+    disk:
+      name: lessons
+      mountPath: /var/data
+      sizeGB: 1

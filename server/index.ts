@@ -20,7 +20,7 @@ const site = createSite(resolve(root, 'dist'))
 const topicApi = createTopicApi({
   apiKey,
   cacheDirectory: resolve(root, process.env.CACHE_DIR || '.explainly-cache'),
-  trustProxy: process.env.TRUST_PROXY === '1',
+  clientIpHeader: process.env.CLIENT_IP_HEADER || undefined,
   limits: {
     perVisitor: setting('LESSONS_PER_VISITOR', 10),
     windowMs: 10 * 60 * 1000,

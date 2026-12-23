@@ -19,8 +19,8 @@ export interface TopicApiOptions {
   cacheDirectory: string
   /** Leave out for no limits, as in development. */
   limits?: LimitOptions
-  /** Read the visitor's address from the proxy in front of the server. */
-  trustProxy?: boolean
+  /** Header in which the host's proxy puts the visitor's address. Leave out when visitors connect directly. */
+  clientIpHeader?: string
 }
 
 function send(response: ServerResponse, status: number, body: string, headers: Record<string, string> = {}) {
@@ -58,13 +58,14 @@ function parseRequest(body: unknown): LessonRequest {
   }
 }
 
-export function createTopicApi({ apiKey, cacheDirectory, limits, trustProxy = false }: TopicApiOptions) {
+export function createTopicApi({ apiKey, cacheDirectory, limits, clientIpHeader }: TopicApiOptions) {
   const claim = limits ? createLimiter(limits) : () => {}
   const inProgress = new Map<string, Promise<string>>()
 
   function visitorOf(request: IncomingMessage) {
-    // The last address is the one our own proxy added. Earlier ones can be made up by the visitor.
-    const forwarded = trustProxy ? String(request.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim() : ''
+    // In a list such as X-Forwarded-For, the last address is the one the nearest proxy added.
+    // Earlier ones can be made up by the visitor.
+    const forwarded = clientIpHeader ? String(request.headers[clientIpHeader.toLowerCase()] ?? '').split(',').at(-1)?.trim() : ''
     return forwarded || request.socket.remoteAddress || 'unknown'
   }
 

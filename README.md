@@ -13,7 +13,19 @@ Run the checks with `npm run build`, `npm run lint` and `npm test`.
 
 ## Deploy
 
-Explainly runs as one Node server (22.18 or newer) that serves the site and the lesson API:
+### Render
+
+`render.yaml` holds the setup: build and start commands, health check, limits and a 1 GB disk for saved lessons. It uses a paid plan, because Render's free plan can't use a disk.
+
+1. In the Render dashboard, choose **New > Blueprint** and connect this repository.
+2. Paste your Gemini key when Render asks for `AI_API_KEY`.
+3. Review the cost, then approve. Every later push to `main` deploys automatically if the tests pass.
+
+To try the free plan, set `plan: free` and remove `disk` and `CACHE_DIR`. Saved lessons are then lost whenever the app restarts.
+
+### Any other host
+
+Explainly runs as one Node server (version 22.18 to 24) that serves the site and the lesson API:
 
 ```bash
 npm install
@@ -25,7 +37,7 @@ On a hosting service, use `npm install && npm run build` as the build command an
 
 Set `AI_API_KEY` in the host's settings. The other settings are optional and listed in `.env.example`. Three matter in production:
 
-- `TRUST_PROXY=1` if the host puts a proxy in front of the app, as most do. Without it, all visitors share one limit. Don't set it if visitors connect directly, because they could then dodge the limit.
+- `CLIENT_IP_HEADER` is the header where the host's proxy puts the visitor's address, often `x-forwarded-for`. Without it, all visitors behind a proxy share one limit. Leave it unset if visitors connect directly, because they could then dodge the limit.
 - `CACHE_DIR` on a persistent disk, so saved lessons survive a redeploy.
 - `LESSONS_PER_DAY` and `LESSONS_PER_VISITOR`, which cap how much Gemini usage visitors can cause. Opening a saved lesson doesn't count. Counts are kept in memory, so they reset on restart and apply to a single server.
 

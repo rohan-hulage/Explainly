@@ -78,10 +78,17 @@ test('limits new lessons per visitor but not saved ones', async () => {
 })
 
 test('uses only the address added by our own proxy', async () => {
-  const post = await start({ trustProxy: true, limits: { perVisitor: 1, windowMs: 60_000, perDay: 100 } })
+  const post = await start({ clientIpHeader: 'X-Forwarded-For', limits: { perVisitor: 1, windowMs: 60_000, perDay: 100 } })
   assert.equal((await post({ topic: 'rain' }, { 'X-Forwarded-For': '1.1.1.1, 9.9.9.9' })).status, 200)
   assert.equal((await post({ topic: 'snow' }, { 'X-Forwarded-For': '2.2.2.2, 9.9.9.9' })).status, 429)
   assert.equal((await post({ topic: 'snow' }, { 'X-Forwarded-For': '8.8.8.8' })).status, 200)
+})
+
+test('reads the visitor from a single-address header, whatever X-Forwarded-For says', async () => {
+  const post = await start({ clientIpHeader: 'cf-connecting-ip', limits: { perVisitor: 1, windowMs: 60_000, perDay: 100 } })
+  assert.equal((await post({ topic: 'rain' }, { 'CF-Connecting-IP': '9.9.9.9', 'X-Forwarded-For': '1.1.1.1' })).status, 200)
+  assert.equal((await post({ topic: 'snow' }, { 'CF-Connecting-IP': '9.9.9.9', 'X-Forwarded-For': '2.2.2.2' })).status, 429)
+  assert.equal((await post({ topic: 'snow' }, { 'CF-Connecting-IP': '8.8.8.8', 'X-Forwarded-For': '1.1.1.1' })).status, 200)
 })
 
 test('ignores forwarded addresses unless a proxy is trusted', async () => {
