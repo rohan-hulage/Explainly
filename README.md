@@ -13,18 +13,6 @@ Run the checks with `npm run build`, `npm run lint` and `npm test`.
 
 ## Deploy
 
-### Render
-
-`render.yaml` holds the setup: build and start commands, health check, limits and a 1 GB disk for saved lessons. It uses a paid plan, because Render's free plan can't use a disk.
-
-1. In the Render dashboard, choose **New > Blueprint** and connect this repository.
-2. Paste your Gemini key when Render asks for `AI_API_KEY`.
-3. Review the cost, then approve. Every later push to `main` deploys automatically if the tests pass.
-
-To try the free plan, set `plan: free` and remove `disk` and `CACHE_DIR`. Saved lessons are then lost whenever the app restarts.
-
-### Any other host
-
 Explainly runs as one Node server (version 22.18 to 24) that serves the site and the lesson API:
 
 ```bash
