@@ -104,7 +104,7 @@ export function HomePage() {
             <div className="relative overflow-hidden rounded-[26px] border border-[#e4e9e1] bg-[#f1f5ee] p-5 dark:border-line dark:bg-[#1c271e]">
               <div className="flex items-center justify-between pb-5">
                 <div><p className="text-[10px] font-semibold uppercase tracking-[.13em] text-[#718071]">Your next aha moment</p><p className="mt-1 text-[15px] font-bold">The internet, simply</p></div>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-forest shadow-sm"><Wifi size={18} /></span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-forest shadow-sm dark:bg-green-soft"><Wifi size={18} /></span>
               </div>
               <div className="relative flex h-[250px] items-center justify-center rounded-[20px] bg-white/70 dark:bg-black/10">
                 <div className="absolute left-[12%] top-[25%] flex h-[54px] w-[54px] items-center justify-center rounded-[17px] bg-[#edf4ee] text-[#467753]"><BookOpen size={24} /></div>

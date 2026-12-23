@@ -189,7 +189,7 @@ export function LearnPage() {
 
             <section id="how-it-works" className="scroll-mt-36 md:scroll-mt-24 card-surface rounded-[20px] p-5 md:p-7">
               <div className="mb-5 flex items-center gap-2.5"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#edf1ff] text-[#6d76ad]"><span className="text-sm font-extrabold">↗</span></span><div><h2 className="text-[16px] font-bold">How it works</h2><p className="mt-0.5 text-[10px] text-muted">One step at a time</p></div></div>
-              <div className="space-y-0">{topic.steps.map((step, index) => <div key={step} className="flex gap-3"><div className="flex flex-col items-center"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#cfe0d1] bg-[#f0f7f0] text-[10px] font-bold text-forest">{index + 1}</span>{index < topic.steps.length - 1 && <span className="my-1 min-h-5 w-px flex-1 bg-line" />}</div><p className="pb-5 pt-1 text-[12px] leading-relaxed text-muted">{step}</p></div>)}</div>
+              <div className="space-y-0">{topic.steps.map((step, index) => <div key={step} className="flex gap-3"><div className="flex flex-col items-center"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#cfe0d1] bg-[#f0f7f0] text-[10px] font-bold text-forest dark:border-line dark:bg-green-soft">{index + 1}</span>{index < topic.steps.length - 1 && <span className="my-1 min-h-5 w-px flex-1 bg-line" />}</div><p className="pb-5 pt-1 text-[12px] leading-relaxed text-muted">{step}</p></div>)}</div>
             </section>
 
             <section className="card-surface rounded-[20px] p-5 md:p-7">

@@ -50,7 +50,7 @@ export function Header() {
         <div className="hidden items-center gap-3 md:flex">
           {themeButton}
           <Link to="/profile" className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-xs font-semibold">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#e6efe6] text-forest"><Sparkles size={14} /></span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#e6efe6] text-forest dark:bg-green-soft"><Sparkles size={14} /></span>
             Your space
           </Link>
         </div>
