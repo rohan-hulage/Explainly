@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, test } from 'node:test'
+import { HttpError } from './httpError.ts'
+import { createLimiter } from './limits.ts'
+import { createTopicApi, type TopicApiOptions } from './topicApi.ts'
+
+const realFetch = globalThis.fetch
+const diagram = { type: 'cycle', items: ['Rise', 'Cool', 'Fall'], beats: [{ text: 'Vapour rises.', focus: [0] }] }
+const lesson = { title: 'Rain', explanation: 'Water falls.', diagram, steps: ['One'], examples: [{ text: 'A foggy mirror', diagram }], takeaways: ['T'], quiz: [], related: [] }
+
+let cacheDirectory = ''
+let prompts: string[] = []
+let gemini: () => Response | Promise<Response>
+let stop = async () => {}
+
+const answer = (content: unknown) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(content) }] } }] })
+
+beforeEach(async () => {
+  cacheDirectory = await mkdtemp(join(tmpdir(), 'explainly-test-'))
+  prompts = []
+  gemini = () => answer(lesson)
+  // Stands in for Gemini, so tests never use the network or the real key.
+  globalThis.fetch = async (input, init) => {
+    if (!String(input).startsWith('https://generativelanguage.googleapis.com/')) return realFetch(input, init)
+    prompts.push(String(init?.body))
+    return gemini()
+  }
+})
+
+afterEach(async () => {
+  await stop()
+  stop = async () => {}
+  globalThis.fetch = realFetch
+  await rm(cacheDirectory, { recursive: true, force: true })
+})
+
+async function start(options: Partial<TopicApiOptions> = {}) {
+  const server = createServer(createTopicApi({ apiKey: 'test-key', cacheDirectory, ...options }))
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  stop = () => new Promise((done) => { server.close(() => done()); server.closeAllConnections() })
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  return (body: unknown, headers: Record<string, string> = {}) => realFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) })
+}
+
+test('creates a lesson once, then serves the saved copy', async () => {
+  const post = await start()
+  const first = await post({ topic: 'how does rain form' })
+  assert.equal(first.status, 200)
+  const body = await first.json() as { slug: string; diagram: { type: string }; examples: string[] }
+  assert.equal(body.slug, 'how-does-rain-form')
+  assert.equal(body.diagram.type, 'cycle')
+  assert.deepEqual(body.examples, ['A foggy mirror'])
+  assert.deepEqual(await (await post({ topic: 'How does rain form?' })).json(), body)
+  assert.equal(prompts.length, 1)
+  assert.deepEqual(await readdir(cacheDirectory), ['v11-how-does-rain-form-beginner-overview.json'])
+})
+
+test('shares one Gemini request between people asking at the same time', async () => {
+  gemini = async () => { await new Promise((done) => setTimeout(done, 50)); return answer(lesson) }
+  const post = await start({ limits: { perVisitor: 1, windowMs: 60_000, perDay: 1 } })
+  const replies = await Promise.all([1, 2, 3].map(() => post({ topic: 'rain' })))
+  assert.deepEqual(replies.map((reply) => reply.status), [200, 200, 200])
+  assert.equal(prompts.length, 1)
+})
+
+test('limits new lessons per visitor but not saved ones', async () => {
+  const post = await start({ limits: { perVisitor: 1, windowMs: 60_000, perDay: 100 } })
+  assert.equal((await post({ topic: 'rain' })).status, 200)
+  const blocked = await post({ topic: 'snow' })
+  assert.equal(blocked.status, 429)
+  assert.ok(Number(blocked.headers.get('retry-after')) > 0)
+  assert.equal((await post({ topic: 'rain' })).status, 200)
+})
+
+test('uses only the address added by our own proxy', async () => {
+  const post = await start({ trustProxy: true, limits: { perVisitor: 1, windowMs: 60_000, perDay: 100 } })
+  assert.equal((await post({ topic: 'rain' }, { 'X-Forwarded-For': '1.1.1.1, 9.9.9.9' })).status, 200)
+  assert.equal((await post({ topic: 'snow' }, { 'X-Forwarded-For': '2.2.2.2, 9.9.9.9' })).status, 429)
+  assert.equal((await post({ topic: 'snow' }, { 'X-Forwarded-For': '8.8.8.8' })).status, 200)
+})
+
+test('ignores forwarded addresses unless a proxy is trusted', async () => {
+  const post = await start({ limits: { perVisitor: 1, windowMs: 60_000, perDay: 100 } })
+  assert.equal((await post({ topic: 'rain' }, { 'X-Forwarded-For': '1.1.1.1' })).status, 200)
+  assert.equal((await post({ topic: 'snow' }, { 'X-Forwarded-For': '2.2.2.2' })).status, 429)
+})
+
+test('the daily limit covers everyone and resets after a day', () => {
+  let time = 1000
+  const claim = createLimiter({ perVisitor: 5, windowMs: 1000, perDay: 2 }, () => time)
+  claim('a')
+  claim('b')
+  assert.throws(() => claim('c'), (error) => error instanceof HttpError && error.status === 429)
+  time += 24 * 60 * 60 * 1000
+  claim('c')
+})
+
+test('keeps hidden instructions and file paths out of prompts and saved files', async () => {
+  const post = await start()
+  const reply = await post({ topic: '../../rain "说谎" <b>', slug: '../../../evil', level: 'Expert', intent: '../x' })
+  assert.equal(reply.status, 200)
+  assert.ok(prompts[0].includes('learning guide about \\"rain b\\"'))
+  assert.ok(!prompts[0].includes('说谎'))
+  assert.deepEqual(await readdir(cacheDirectory), ['v11-rain--b-beginner-overview.json'])
+})
+
+test('rejects bad requests without calling Gemini', async () => {
+  const post = await start()
+  assert.equal((await post('not json')).status, 400)
+  assert.equal((await post('null')).status, 400)
+  assert.equal((await post({ topic: '???' })).status, 400)
+  assert.equal((await post({ topic: 'a'.repeat(121) })).status, 400)
+  assert.equal((await post({ topic: 'a'.repeat(5000) })).status, 413)
+  assert.equal((await post({ topic: 'rain' }, { 'Content-Type': 'text/plain' })).status, 415)
+  assert.equal(prompts.length, 0)
+})
+
+test('hides internal details when Gemini fails, and does not save the failure', async () => {
+  gemini = () => new Response('secret detail', { status: 400 })
+  const post = await start()
+  const reply = await post({ topic: 'rain' })
+  assert.equal(reply.status, 502)
+  assert.ok(!(await reply.text()).includes('secret'))
+  gemini = () => answer({ title: 'Only a title', diagram })
+  assert.equal((await post({ topic: 'rain' })).status, 500)
+  gemini = () => answer(lesson)
+  assert.equal((await post({ topic: 'rain' })).status, 200)
+})
+
+test('retries when Gemini is briefly overloaded', async () => {
+  let calls = 0
+  gemini = () => (++calls === 1 ? new Response('busy', { status: 503 }) : answer(lesson))
+  const post = await start()
+  assert.equal((await post({ topic: 'rain' })).status, 200)
+  assert.equal(calls, 2)
+})
+
+test('explains when no API key is set', async () => {
+  const post = await start({ apiKey: '' })
+  assert.equal((await post({ topic: 'rain' })).status, 503)
+})

@@ -1,5 +1,6 @@
 import { topics } from '../../data/topics'
 import type { LearningTopic } from '../../types/learning'
+import { toSlug } from '../../lib/slug'
 
 const TOPIC_CACHE_PREFIX = 'explainly-topic-v5:'
 
@@ -28,10 +29,7 @@ function cacheTopic(topic: LearningTopic, level = 'Beginner', intent = 'overview
 
 export async function getLearningTopic(input: string, level = 'Beginner', intent = 'overview'): Promise<LearningTopic> {
   const normalized = input.trim().toLowerCase()
-  const normalizedSlug = normalized
-    .replaceAll(' ', '-')
-    .replace(/[^a-z0-9-]+/g, '')
-    .replace(/(^-|-$)/g, '')
+  const normalizedSlug = toSlug(input)
   if (!normalizedSlug) throw new Error('Enter a topic to start learning.')
 
   const cached = readCachedTopic(normalizedSlug, level, intent)
@@ -305,7 +303,7 @@ export async function getLearningTopic(input: string, level = 'Beginner', intent
     const aiResponse = await fetch('/api/topic', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: input.trim(), slug: normalizedSlug, level, intent }),
+      body: JSON.stringify({ topic: input.trim(), level, intent }),
     })
 
     if (!aiResponse.ok) {
